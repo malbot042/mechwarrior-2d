@@ -1,5 +1,7 @@
 # STEEL HORIZON 2D · combate mech cenital
 
+## ▶ [Jugar ahora: https://malbot042.github.io/mechwarrior-2d/](https://malbot042.github.io/mechwarrior-2d/)
+
 Versión 2D de [STEEL HORIZON](../mechwarrior) con la jugabilidad de [XENO MARINE](../alien): shooter cenital de píxeles con pantalla CRT plana. **WASD mueve, el ratón apunta y dispara.** Los modos, los chasis, las armas y las reglas son los del juego 3D.
 
 HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el navegador (funciona también desde `file://`).
@@ -116,3 +118,5 @@ js/render.js    sprites cenitales, mundo, luz nocturna, visión térmica, HUD
 js/ui.js        menú, hangar, pausa, resultado
 js/main.js      bucle principal
 ```
+
+> Para que la dirección de GitHub Pages funcione, Pages debe estar activado en **Settings → Pages → Deploy from a branch → rama `main`, carpeta `/ (root)`**.
