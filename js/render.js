@@ -1,0 +1,364 @@
+'use strict';
+// =====================================================================
+//  Render: sprites cenitales, mundo, luz nocturna, visión térmica, HUD
+// =====================================================================
+const LIT = [];
+const IRON = [[0, [0, 0, 0]], [0.25, [58, 10, 106]], [0.5, [192, 32, 90]], [0.7, [255, 122, 16]], [0.9, [255, 224, 96]], [1, [255, 255, 255]]];
+function ironbow(t) { t = clamp(t, 0, 1); for (let i = 1; i < IRON.length; i++) if (t <= IRON[i][0]) { const a = IRON[i - 1], b = IRON[i], k = (t - a[0]) / (b[0] - a[0]); return `rgb(${lerp(a[1][0], b[1][0], k) | 0},${lerp(a[1][1], b[1][1], k) | 0},${lerp(a[1][2], b[1][2], k) | 0})`; } return '#fff'; }
+
+// ---------- sprites ----------
+const WPN_LOOK = { laserS: [0.45, 1, 'l'], laser: [0.55, 1.2, 'l'], laserL: [0.75, 1.6, 'l'], ppc: [0.8, 1.8, 'p'], ac5: [0.9, 1.6, 'a'], ac10: [1.0, 2.4, 'a'], srm4: [0, 0, 'm'], lrm6: [0, 0, 'm'], lrm10: [0, 0, 'm'] };
+function mechParts(m) {
+  const r = 9 * m.ch.scale, C = m.ch.colors, tc = TEAMCOL[m.team] || TEAMCOL.A, arm = m.armor || m.ch.armor, legs = [], tor = [];
+  const P = (list, c, x, y, w, h) => list.push([c, x * r, y * r, w * r, h * r]);
+  const st = Math.sin(m.phase || 0) * 0.42;
+  P(legs, C.dark, -0.42 + st, -0.66, 0.84, 0.34); P(legs, C.dark, -0.42 - st, 0.32, 0.84, 0.34);
+  P(legs, shade(C.base, -0.25), -0.22 + st * 0.6, -0.58, 0.42, 0.2); P(legs, shade(C.base, -0.25), -0.22 - st * 0.6, 0.38, 0.42, 0.2);
+  P(legs, C.dark, -0.3, -0.42, 0.6, 0.84);
+  for (const s of [-1, 1]) {
+    const T = s < 0 ? 'LT' : 'RT', A = s < 0 ? 'LA' : 'RA';
+    if (arm[T] > 0) { P(tor, C.base, -0.42, s < 0 ? -0.74 : 0.36, 0.82, 0.38); P(tor, shade(C.base, 0.18), -0.42, s < 0 ? -0.74 : 0.36, 0.82, 0.07); }
+    if (arm[A] > 0) { P(tor, shade(C.base, -0.12), -0.3, s < 0 ? -1.1 : 0.76, 0.85, 0.34); P(tor, C.accent, -0.3, s < 0 ? -1.1 : 0.76, 0.2, 0.34); }
+  }
+  P(tor, C.base, -0.52, -0.38, 1.06, 0.76); P(tor, shade(C.base, 0.22), -0.52, -0.38, 1.06, 0.08);
+  P(tor, tc.acc, -0.36, -0.3, 0.2, 0.6); P(tor, tc.glass, 0.3, -0.17, 0.24, 0.34); P(tor, '#ffffff', 0.44, -0.12, 0.06, 0.1);
+  // armas visibles
+  const cfg = m.cfg || {};
+  for (const mt of MOUNTS) {
+    const s = cfg[mt]; if (!s || !s.w || arm[mt] <= 0 || ((mt === 'LA' && arm.LT <= 0) || (mt === 'RA' && arm.RT <= 0))) continue;
+    const L = (WEAPONS[s.w] && WEAPONS[s.w].look) || WPN_LOOK[s.w]; if (!L) continue;
+    const yc = mt === 'LA' ? -0.93 : mt === 'RA' ? 0.93 : mt === 'LT' ? -0.55 : 0.55, x0 = mt === 'LA' || mt === 'RA' ? 0.55 : 0.4;
+    if (L[2] === 'm') { const n = WEAPONS[s.w].count, cols = n > 6 ? 3 : 2, rows = Math.ceil(n / cols / 1.5); P(tor, '#3a3a36', x0 - 0.42, yc - 0.17, 0.44, 0.34); for (let i = 0; i < cols; i++) for (let j = 0; j < 2; j++) P(tor, '#141414', x0 - 0.36 + i * 0.13, yc - 0.12 + j * 0.14, 0.08, 0.08); P(tor, '#d03a2a', x0 - 0.06, yc - 0.17, 0.05, 0.34); }
+    else { const len = L[0], w = L[1] / r; P(tor, '#2a2a28', x0, yc - w / 2, len, w); P(tor, L[2] === 'l' ? WEAPONS[s.w].color : L[2] === 'p' ? '#70d0ff' : '#8a8a80', x0 + len - 0.08, yc - w / 2, 0.08, w);
+      if (L[2] === 'p') { P(tor, '#70d0ff', x0 + 0.15, yc - w / 2 - 0.05, 0.08, w + 0.1); P(tor, '#70d0ff', x0 + 0.35, yc - w / 2 - 0.05, 0.08, w + 0.1); }
+      if (L[2] === 'a') P(tor, '#5a5a54', x0 + len - 0.16, yc - w / 2 - 0.04, 0.12, w + 0.08);
+      if (L[2] === 'g') { P(tor, '#2a2a28', x0, yc + w / 2 + 0.03, len * 0.9, w * 0.8); P(tor, '#6a6a60', x0 - 0.05, yc - 0.12, 0.18, 0.24); } }
+  }
+  return { legs, tor };
+}
+function drawParts(list, col, sil) {
+  if (!sil) { ctx.fillStyle = 'rgba(0,0,0,0.9)'; for (const p of list) ctx.fillRect(p[1] - 0.8, p[2] - 0.8, p[3] + 1.6, p[4] + 1.6); }
+  for (const p of list) { ctx.fillStyle = col(p[0]); ctx.fillRect(p[1], p[2], p[3], p[4]); }
+}
+function drawMech(m, x, y, s = 1, opt = {}) {
+  const parts = mechParts(m), fl = m.flash > 0;
+  const col = c => opt.sil || (fl ? '#ffffff' : opt.dead ? shade(c, -0.6) : c);
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.save(); ctx.rotate(m.h); drawParts(parts.legs, col, opt.sil); ctx.restore();
+  ctx.save(); ctx.rotate(m.ta); drawParts(parts.tor, col, opt.sil); ctx.restore();
+  ctx.restore();
+}
+function drawTank(e, x, y, opt = {}) {
+  const tc = TEAMCOL[e.team], fl = e.flash > 0, col = c => opt.sil || (fl ? '#fff' : opt.dead ? shade(c, -0.6) : c);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(e.h);
+  ctx.fillStyle = col('#1a1a16'); ctx.fillRect(-8, -7, 16, 3); ctx.fillRect(-8, 4, 16, 3);
+  ctx.fillStyle = col('#5a5e44'); ctx.fillRect(-7, -5, 14, 10); ctx.fillStyle = col(tc.acc); ctx.fillRect(-6, -1, 3, 2);
+  ctx.rotate(e.ta - e.h); ctx.fillStyle = col('#3a3e2c'); ctx.fillRect(-3, -3, 7, 6); ctx.fillStyle = col('#2a2a24'); ctx.fillRect(3, -1, 8, 2);
+  ctx.restore();
+}
+function drawTruck(e, x, y, opt = {}) {
+  const fl = e.flash > 0, col = c => opt.sil || (fl ? '#fff' : opt.dead ? shade(c, -0.6) : c);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(e.h);
+  ctx.fillStyle = col('#000'); ctx.fillRect(-9, -5, 18, 10);
+  ctx.fillStyle = col('#5a6a7a'); ctx.fillRect(-8, -4, 11, 8); ctx.fillStyle = col('#8ac8ff'); ctx.fillRect(-7, -3, 9, 1);
+  ctx.fillStyle = col('#3a8ae0'); ctx.fillRect(4, -4, 4, 8); ctx.fillStyle = col('#50ffd8'); ctx.fillRect(7, -3, 1, 6);
+  ctx.restore();
+}
+function drawTargetEnt(e, x, y, opt = {}) {
+  const fl = e.flash > 0, col = c => opt.sil || (fl ? '#fff' : c);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.arc(x + 2, y + 3, 6, 0, 6.283); ctx.fill();
+  for (const [r, c] of [[6, '#e8e8e0'], [4.5, '#d02020'], [3, '#e8e8e0'], [1.5, '#d02020']]) { ctx.fillStyle = col(c); ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill(); }
+  if (G.trainArmed) { ctx.fillStyle = (G.t * 4 | 0) % 2 ? '#ff3a1a' : '#5a1a10'; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 9, 2, 2); }
+}
+function drawEnt(e, opt = {}) {
+  const k = 1 + (e.z || 0) / 70;
+  if (e.kind === 'mech') drawMech(e, e.x, e.y, k, opt);
+  else if (e.kind === 'tank') drawTank(e, e.x, e.y, opt);
+  else if (e.kind === 'truck') drawTruck(e, e.x, e.y, opt);
+  else drawTargetEnt(e, e.x, e.y, opt);
+}
+function drawShadow(e) {
+  if (e.kind === 'target') return;
+  const z = e.z || 0, gh = groundH(e.x, e.y), dz = Math.max(0, z - gh), ox = 2 + dz * 0.4, oy = 3 + dz * 0.6, r = e.r * (1 + dz / 90);
+  ctx.fillStyle = `rgba(0,0,0,${clamp(0.4 - dz / 120, 0.12, 0.4)})`; ctx.beginPath(); ctx.ellipse(e.x + ox, e.y + oy, r, r * 0.8, 0, 0, 6.283); ctx.fill();
+}
+
+// ---------- mundo ----------
+function shouldDraw(o) {
+  if (o.team === 'A' || G.mode === 'train') return true;
+  return visToA(o);
+}
+function drawWorld() {
+  LIT.length = 0;
+  const sx = (Math.random() - 0.5) * G.shake * 2, sy = (Math.random() - 0.5) * G.shake * 2;
+  G.kx *= 0.8; G.ky *= 0.8;
+  const cx = Math.round(G.cam.x + sx + G.kx), cy = Math.round(G.cam.y + sy + G.ky);
+  const th = G.thermal;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.translate(-cx, -cy);
+  const x0 = Math.max(0, cx), y0 = Math.max(0, cy), x1 = Math.min(world.canvas.width, cx + W), y1 = Math.min(world.canvas.height, cy + H);
+  if (x1 > x0 && y1 > y0) { ctx.drawImage(world.canvas, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0); ctx.drawImage(world.decal, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0); }
+  // agua viva
+  const tx0 = Math.floor(cx / TS), tx1 = Math.floor((cx + W) / TS), ty0 = Math.floor(cy / TS), ty1 = Math.floor((cy + H) / TS);
+  ctx.fillStyle = world.pal.water[2];
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+    if (tget(tx, ty) !== T_WA) continue; const X = tx * TS, Y = ty * TS;
+    for (let j = 3; j < 14; j += 5) { const o = (Math.sin(G.t * 1.6 + tx * 1.3 + ty * 0.7 + j) * 5 + 6) | 0; ctx.globalAlpha = 0.35; ctx.fillRect(X + o, Y + j, 4, 1); }
+    ctx.globalAlpha = 1;
+  }
+  drawObjectivesWorld();
+  // restos
+  for (const w of wrecks) { if (w.kind === 'mech') drawMech({ ch: w.ch, cfg: w.cfg, team: w.team, h: w.h, ta: w.ta, armor: w.armor, phase: 0 }, w.x, w.y, 0.95, { dead: true }); else if (w.kind === 'tank') drawTank({ team: w.team, h: w.h, ta: w.ta }, w.x, w.y, { dead: true }); else drawTruck({ h: w.h }, w.x, w.y, { dead: true }); if (w.t < w.burn) LIT.push({ x: w.x, y: w.y, r: 26, i: 0.5, c: 'o', ci: 0.18 * (1 - w.t / w.burn) }); }
+  // sombras y vehículos
+  const vis = ents.filter(e => e.alive && shouldDraw(e) && e.x > cx - 40 && e.x < cx + W + 40 && e.y > cy - 40 && e.y < cy + H + 40).sort((a, b) => (a.z || 0) - (b.z || 0));
+  for (const e of vis) drawShadow(e);
+  for (const e of vis) {
+    drawEnt(e);
+    if (e.kind === 'mech' && e.team === 'A' && !e.isPlayer) { const k = 1 + (e.z || 0) / 70; ctx.fillStyle = '#5aa0ff'; const yy = Math.round(e.y - e.r * 1.4 * k - 4); ctx.fillRect(Math.round(e.x) - 2, yy, 5, 1); ctx.fillRect(Math.round(e.x) - 1, yy + 1, 3, 1); ctx.fillRect(Math.round(e.x), yy + 2, 1, 1); if (G.mode === 'strat') text('' + e.sid, e.x + 5, yy - 2, '#8ac8ff', 1, 'left'); }
+    if (e.isPlayer) { ctx.strokeStyle = 'rgba(125,255,58,0.35)'; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 1.45, 0, 6.283); ctx.stroke(); }
+  }
+  // contactos de radar no visibles (recuadro punteado)
+  if (player && player.alive) for (const e of ents) {
+    if (!e.alive || e.team === 'A' || shouldDraw(e) || e.kind === 'target') continue;
+    if (Math.hypot(e.x - player.x, e.y - player.y) > RADAR_R || e.x < cx || e.x > cx + W || e.y < cy || e.y > cy + H) continue;
+    ctx.strokeStyle = 'rgba(255,90,60,0.45)'; ctx.setLineDash([2, 3]); ctx.strokeRect(Math.round(e.x - e.r) + 0.5, Math.round(e.y - e.r) + 0.5, e.r * 2, e.r * 2); ctx.setLineDash([]);
+  }
+  // cápsulas de eyección
+  for (const p of pods) { const yy = p.y - p.z * 0.5; ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(Math.round(p.x) - 2, Math.round(p.y) + 1, 5, 2); if (p.t > 0.8 && p.z > 0) { ctx.fillStyle = p.team === 'A' ? '#e8e8e0' : '#ffb070'; ctx.beginPath(); ctx.arc(p.x, yy - 6, 6, Math.PI, 0); ctx.fill(); ctx.strokeStyle = '#888'; ctx.beginPath(); ctx.moveTo(p.x - 6, yy - 6); ctx.lineTo(p.x, yy); ctx.lineTo(p.x + 6, yy - 6); ctx.stroke(); } ctx.fillStyle = '#c8c8c0'; ctx.fillRect(Math.round(p.x) - 1, Math.round(yy) - 1, 3, 4); ctx.fillStyle = TEAMCOL[p.team].acc; ctx.fillRect(Math.round(p.x) - 1, Math.round(yy), 3, 1); }
+  for (const p of parts) { if (p.glow) continue; ctx.globalAlpha = p.fade ? clamp(p.life / p.max * 1.5, 0, 1) * (p.smoke ? 0.55 : 1) : 1; ctx.fillStyle = p.c; const s = p.sz; ctx.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s); }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  // luces
+  const dark = TIMES[G.timeI].dark;
+  for (const e of vis) {
+    if (e.kind === 'target') continue;
+    const ca = Math.cos(e.ta), sa = Math.sin(e.ta), main = e.isPlayer ? 1 : 0.5;
+    LIT.push({ x: e.x, y: e.y, r: e.r * 3, i: 0.5 * main });
+    if (e.kind === 'mech' || e.kind === 'tank') { LIT.push({ x: e.x + ca * 40, y: e.y + sa * 40, r: 36, i: 0.6 * main }); LIT.push({ x: e.x + ca * 90, y: e.y + sa * 90, r: 50, i: 0.5 * main }); if (e.isPlayer) LIT.push({ x: e.x + ca * 150, y: e.y + sa * 150, r: 60, i: 0.35 }); }
+    if (e.jetVis) LIT.push({ x: e.x, y: e.y, r: 40, i: 0.8, c: 'o', ci: 0.3 });
+  }
+  if (player && player.alive) LIT.push({ x: player.x, y: player.y, r: 120, i: 0.55 });
+  for (const f of flashes) { const k = f.life / f.max; LIT.push({ x: f.x, y: f.y, r: f.r, i: k, c: f.c, ci: 0.5 * k }); }
+  for (const b of beams) { const k = b.life / b.max; LIT.push({ x: b.x1, y: b.y1, r: 26, i: k, c: b.glow, ci: 0.35 * k }); LIT.push({ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, r: 30, i: 0.5 * k, c: b.glow, ci: 0.15 * k }); }
+  for (const q of projs) if (!(q.delay > 0)) LIT.push(q.type === 'missile' ? { x: q.x, y: q.y, r: 14, i: 0.5, c: 'o', ci: 0.12 } : { x: q.x, y: q.y, r: q.type === 'bolt' ? 30 : 14, i: 0.6, c: q.glow, ci: q.type === 'bolt' ? 0.35 : 0.15 });
+  for (const p of world.points) LIT.push({ x: p.x, y: p.y, r: 60, i: 0.5, c: capColor(p, true), ci: 0.12 });
+  if (th) drawThermal(cx, cy, vis);
+  else if (dark > 0) {
+    lctx.globalCompositeOperation = 'source-over'; lctx.globalAlpha = 1; lctx.clearRect(0, 0, W, H);
+    lctx.fillStyle = G.timeI === 1 ? `rgba(40,12,0,${dark})` : `rgba(2,4,14,${dark})`; lctx.fillRect(0, 0, W, H);
+    lctx.globalCompositeOperation = 'destination-out';
+    for (const l of LIT) { lctx.globalAlpha = Math.min(1, l.i); lctx.drawImage(LS, l.x - cx - l.r, l.y - cy - l.r, l.r * 2, l.r * 2); }
+    lctx.globalAlpha = 1; ctx.drawImage(lightC, 0, 0);
+    if (G.timeI === 1) { ctx.fillStyle = 'rgba(255,110,30,0.08)'; ctx.fillRect(0, 0, W, H); }
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  if (!th) for (const l of LIT) { if (!l.c) continue; ctx.globalAlpha = Math.min(1, l.ci || 0.2) * (dark > 0 ? 1 : 0.5); ctx.drawImage(GL[l.c], l.x - cx - l.r, l.y - cy - l.r, l.r * 2, l.r * 2); }
+  ctx.globalAlpha = 1;
+  // pasada emisiva
+  ctx.save(); ctx.translate(-cx, -cy);
+  for (const b of beams) { const k = b.life / b.max; ctx.globalAlpha = k; ctx.strokeStyle = b.col; ctx.lineWidth = b.w + 1.5; ctx.beginPath(); ctx.moveTo(b.x0, b.y0); ctx.lineTo(b.x1, b.y1); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(0.6, b.w * 0.5); ctx.stroke(); }
+  ctx.globalAlpha = 1; ctx.lineWidth = 1;
+  for (const q of projs) {
+    if (q.delay > 0) continue;
+    if (q.type === 'bolt') { ctx.fillStyle = '#2a8ad0'; ctx.fillRect(Math.round(q.x - 3), Math.round(q.y - 3), 6, 6); ctx.fillStyle = '#dffaff'; ctx.fillRect(Math.round(q.x - 1.5), Math.round(q.y - 1.5), 3, 3); }
+    else if (q.type === 'shell') { ctx.strokeStyle = q.col; ctx.lineWidth = q.size; ctx.beginPath(); ctx.moveTo(q.x - q.vx * 0.02, q.y - q.vy * 0.02); ctx.lineTo(q.x, q.y); ctx.stroke(); ctx.lineWidth = 1; }
+    else { const k = q.lrm ? 1 + q.alt / 40 : 1, yy = q.y - (q.lrm ? q.alt * 0.25 : 0); ctx.fillStyle = '#ffc040'; ctx.fillRect(Math.round(q.x - 1), Math.round(yy - 1), 2 * k, 2 * k); ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(q.x), Math.round(yy), 1, 1); }
+  }
+  for (const p of parts) { if (!p.glow) continue; ctx.globalAlpha = clamp(p.life / p.max * 1.4, 0, 1); ctx.fillStyle = p.c; const s = p.sz; ctx.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s); }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  drawAmbient(cx, cy);
+  for (const p of popups) { ctx.globalAlpha = clamp(p.life * 2, 0, 1); text(p.txt, p.x - cx, p.y - cy, p.c, 1, 'center'); }
+  ctx.globalAlpha = 1;
+  if (G.hurt > 0) { ctx.fillStyle = `rgba(255,0,0,${G.hurt})`; ctx.fillRect(0, 0, W, H); }
+  if (player && player.alive && player.armor.CT / player.maxArmor.CT < 0.3) { const a = 0.12 + Math.sin(G.t * 6) * 0.08; ctx.fillStyle = `rgba(200,0,0,${a})`; ctx.fillRect(0, 0, W, 4); ctx.fillRect(0, H - 4, W, 4); ctx.fillRect(0, 0, 4, H); ctx.fillRect(W - 4, 0, 4, H); }
+  return { cx, cy };
+}
+function drawThermal(cx, cy, vis) {
+  ctx.fillStyle = 'rgba(8,0,26,0.84)'; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.translate(-cx, -cy);
+  for (const w of wrecks) { const k = clamp(1 - w.t / (w.burn * 2), 0, 1); if (k <= 0) continue; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6 * k; ctx.drawImage(GL.o, w.x - 24, w.y - 24, 48, 48); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+  for (const e of vis) {
+    if (e.kind === 'target') { drawEnt(e, { sil: ironbow(0.35) }); continue; }
+    const h = e.kind === 'mech' ? 0.45 + e.heat / 180 + (e.jetVis ? 0.2 : 0) : 0.5;
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; ctx.drawImage(GL.o, e.x - e.r * 2.5, e.y - e.r * 2.5, e.r * 5, e.r * 5); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    drawEnt(e, { sil: ironbow(h) });
+  }
+  // a través del follaje: también los ocultos en el bosque que ve la térmica
+  if (player && player.alive) for (const e of ents) { if (!e.alive || vis.includes(e) || e.team === 'A' || !visToPlayer(e)) continue; drawEnt(e, { sil: ironbow(0.5 + (e.heat || 0) / 200) }); }
+  for (const f of flashes) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = f.life / f.max; ctx.drawImage(GL.w, f.x - f.r / 2, f.y - f.r / 2, f.r, f.r); }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.restore();
+}
+const AMB = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), z: 0.5 + Math.random() * 0.8, s: Math.random() }));
+function drawAmbient(cx, cy) {
+  const a = world.pal.amb, t = G.t, md = (v, m) => ((v % m) + m) % m;
+  const cfg = { dust: [18, 4, ['#d8a070', '#b08050']], pollen: [4, -3, ['#e8e8a0', '#ffffff']], fog: [3, 1, ['#a0b0a0']], ash: [-4, 8, ['#8a8a8a', '#c06030']] }[a]; if (!cfg) return;
+  for (const m of AMB) { const x = md(m.x * W + cfg[0] * t * m.z + Math.sin(t + m.s * 9) * 4 - cx * m.z * 0.3, W), y = md(m.y * H + cfg[1] * t * m.z - cy * m.z * 0.3, H); ctx.globalAlpha = (a === 'fog' ? 0.08 : 0.25) + 0.2 * Math.sin(t * 2 + m.s * 9); ctx.fillStyle = cfg[2][(m.s * cfg[2].length) | 0]; const s = a === 'fog' ? 6 : 1; ctx.fillRect(x | 0, y | 0, s, s); }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- objetivos ----------
+function capColor(p, glow) {
+  const i = world.points.indexOf(p);
+  if (G.cap) { if (G.cap.contested) return glow ? 'o' : '#ff9a2a'; return G.cap.prog > 0 ? (G.objId === 'asalto' ? (glow ? 'b' : '#5aa0ff') : (glow ? 'r' : '#ff5a3a')) : (glow ? 'w' : '#c8d0c0'); }
+  if (G.cq) { const o = G.cq.owner[i], [a, b] = countIn(p, CAP_R); if (a && b) return glow ? 'o' : '#ff9a2a'; return o === 'A' ? (glow ? 'b' : '#5aa0ff') : o === 'B' ? (glow ? 'r' : '#ff5a3a') : (glow ? 'w' : '#c8d0c0'); }
+  return glow ? 'w' : '#c8d0c0';
+}
+function drawObjectivesWorld() {
+  for (const p of world.points) {
+    const c = capColor(p), pulse = 0.5 + 0.5 * Math.sin(G.t * 3);
+    ctx.globalAlpha = 0.12 + pulse * 0.06; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(p.x, p.y, CAP_R, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = c; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.arc(p.x, p.y, CAP_R, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
+    let f = 0, fc = c; if (G.cap) { f = G.cap.prog; fc = G.objId === 'asalto' ? '#5aa0ff' : '#ff5a3a'; } else if (G.cq) { const v = G.cq.bar[world.points.indexOf(p)]; f = Math.abs(v) / 100; fc = v > 0 ? '#5aa0ff' : '#ff5a3a'; }
+    if (f > 0) { ctx.strokeStyle = fc; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, CAP_R + 3, -Math.PI / 2, -Math.PI / 2 + f * 6.283); ctx.stroke(); ctx.lineWidth = 1; }
+    for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; ctx.fillStyle = '#222'; ctx.fillRect(Math.round(p.x + Math.cos(a) * CAP_R) - 1, Math.round(p.y + Math.sin(a) * CAP_R) - 1, 3, 3); ctx.fillStyle = c; ctx.fillRect(Math.round(p.x + Math.cos(a) * CAP_R), Math.round(p.y + Math.sin(a) * CAP_R), 1, 1); }
+    ctx.fillStyle = c; ctx.fillRect(Math.round(p.x) - 2, Math.round(p.y) - 2, 4, 4);
+    text(p.name, p.x, p.y - 14, c, 1, 'center');
+  }
+  if (world.route && G.objId === 'escolta') {
+    ctx.strokeStyle = 'rgba(138,200,255,0.25)'; ctx.setLineDash([4, 6]); ctx.beginPath(); world.route.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); ctx.setLineDash([]);
+    const e = world.extract; ctx.fillStyle = '#d4a017'; ctx.fillRect(e.x - 22, e.y - 22, 44, 44); ctx.fillStyle = '#141414'; ctx.fillRect(e.x - 19, e.y - 19, 38, 38);
+    for (let k = 0; k < 3; k++) { const ph = (G.t * 1.2 + k / 3) % 1; ctx.fillStyle = `rgba(109,255,74,${(1 - ph) * 0.9})`; for (let i = 0; i < 4; i++) { const yy = e.y + 12 - ph * 26 - i; ctx.fillRect(e.x - 4 + i, yy, 2, 1); ctx.fillRect(e.x + 2 - i, yy, 2, 1); } }
+    text('EXTRACCION', e.x, e.y - 30, '#6dff4a', 1, 'center'); LIT.push({ x: e.x, y: e.y, r: 60, i: 0.6, c: 'g', ci: 0.15 });
+  }
+}
+function drawObjectivesMap(circ) {
+  for (const t of ['A', 'B']) { const b = world.bases[t]; if (!b || G.mode === 'train') continue; const p = m2s(b.x, b.y); ctx.strokeStyle = TEAMCOL[t].acc; ctx.strokeRect(Math.round(p.x) - 6.5, Math.round(p.y) - 6.5, 13, 13); text(t === 'A' ? 'BASE' : 'ENEMIGO', p.x, p.y + 9, TEAMCOL[t].lt, 1, 'center'); }
+  for (const p of world.points) { const c = capColor(p); circ(p.x, p.y, CAP_R, c, [4, 3], 'rgba(255,255,255,0.05)'); const q = m2s(p.x, p.y); text(p.name, q.x, q.y - 3, c, 1, 'center'); }
+  if (world.route && G.objId === 'escolta') { ctx.strokeStyle = 'rgba(138,200,255,0.5)'; ctx.setLineDash([3, 3]); ctx.beginPath(); world.route.forEach((p, i) => { const q = m2s(p.x, p.y); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.stroke(); ctx.setLineDash([]); const q = m2s(world.extract.x, world.extract.y); ctx.strokeStyle = '#6dff4a'; ctx.strokeRect(Math.round(q.x) - 5.5, Math.round(q.y) - 5.5, 11, 11); text('EXTRACCION', q.x, q.y + 8, '#6dff4a', 1, 'center'); }
+}
+
+// ---------- HUD ----------
+const fmtT = s => { s = Math.max(0, Math.ceil(s)); return (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0'); };
+function secCol(f) { return f <= 0 ? '#2a2a2a' : f > 0.6 ? '#3aff6a' : f > 0.3 ? '#ffd23a' : '#ff3a3a'; }
+function drawMsg() {
+  if (G.msgT <= 0) return;
+  ctx.globalAlpha = clamp(G.msgT * 2, 0, 1);
+  text(G.msg, W / 2, H * 0.24, G.msgC, 2, 'center'); if (G.msgSub) text(G.msgSub, W / 2, H * 0.24 + 14, '#e8f0d0', 1, 'center');
+  ctx.globalAlpha = 1;
+}
+function drawMissionBar() {
+  if (G.mode === 'train') { text('ENTRENAMIENTO · ' + MAPS[G.mapI].name + ' · ' + TIMES[G.timeI].name, W / 2, 4, '#7fe6ff', 1, 'center'); text((G.trainArmed ? 'BLANCOS ARMADOS' : 'BLANCOS DESARMADOS') + ' [O]  NUEVA DIANA [N]  LECCIONES [I]', W / 2, 12, G.trainArmed ? '#ff6a3a' : '#6a8a6a', 1, 'center'); return; }
+  const o = OBJECTIVES[G.objI], left = G.timeLimit - G.missionT;
+  box(W / 2 - 96, 2, 192, 26);
+  text(o.name, W / 2 - 92, 5, '#ffd23a'); text(fmtT(left), W / 2 + 92, 5, left < 30 && (G.t * 2 | 0) % 2 ? '#ff3a3a' : '#e8f0d0', 1, 'right');
+  const aliveA = ents.filter(e => e.alive && e.team === 'A' && e.kind === 'mech').length, aliveB = ents.filter(e => e.alive && e.team === 'B' && e.kind === 'mech').length;
+  text('REF ' + G.tickets.A + ' · ' + aliveA, W / 2 - 92, 21, '#8ac8ff'); text(aliveB + ' · ' + G.tickets.B + ' REF', W / 2 + 92, 21, '#ff9a80', 1, 'right');
+  if (G.cap) { const c = G.cap.contested ? ((G.t * 4 | 0) % 2 ? '#ff9a2a' : '#7a4a10') : G.objId === 'asalto' ? '#5aa0ff' : '#ff5a3a'; bar(W / 2 - 40, 13, 80, 5, G.cap.prog, c, '#1a1a1a'); text(G.cap.contested ? 'DISPUTADO' : 'ALFA ' + Math.round(G.cap.prog * 100) + '%', W / 2, 20, c, 1, 'center'); }
+  if (G.cq) { world.points.forEach((p, i) => { const x = W / 2 - 30 + i * 22, ow = G.cq.owner[i], c = ow === 'A' ? '#5aa0ff' : ow === 'B' ? '#ff5a3a' : '#8a8a8a'; ctx.fillStyle = c; ctx.fillRect(x, 12, 16, 8); ctx.fillStyle = '#000'; ctx.fillRect(x + 1, 13, 14, 6); text(p.name[0], x + 8, 13, c, 1, 'center', null); }); text('' + G.cq.score.A, W / 2 - 40, 13, '#8ac8ff', 1, 'right'); text('' + G.cq.score.B, W / 2 + 40, 13, '#ff9a80'); }
+  if (G.objId === 'escolta') { const R = world.route, live = G.trucks.filter(t => t.alive && !t.done), lead = live[0]; const prog = lead ? lead.wp / R.length : G.delivered ? 1 : 0; bar(W / 2 - 40, 13, 80, 4, prog, '#8ac8ff', '#1a1a1a'); text('LLEGAN ' + G.delivered + '/2  PERDIDOS ' + G.lost, W / 2, 19, '#c8d0c0', 1, 'center');
+    G.trucks.forEach((t, i) => { const x = W / 2 + 100, y = 4 + i * 8; text('C' + (i + 1), x, y, t.done ? '#7dff3a' : t.alive ? '#8ac8ff' : '#5a2a2a'); if (t.alive) bar(x + 10, y + 1, 24, 3, t.hp / t.maxHp, '#8ac8ff', '#200'); else text(t.done ? 'OK' : 'X', x + 12, y, t.done ? '#7dff3a' : '#ff3a3a'); }); }
+}
+function drawRadar() {
+  const R = 34, cx = W - R - 6, cy = R + 6, p = player;
+  ctx.fillStyle = 'rgba(0,16,6,0.78)'; ctx.beginPath(); ctx.arc(cx, cy, R + 2, 0, 6.283); ctx.fill();
+  ctx.strokeStyle = '#1d5a2d'; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.283); ctx.stroke(); ctx.beginPath(); ctx.arc(cx, cy, R / 2, 0, 6.283); ctx.stroke();
+  const sweep = G.t * 2.4; ctx.strokeStyle = 'rgba(125,255,58,0.25)'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(sweep) * R, cy + Math.sin(sweep) * R); ctx.stroke();
+  const k = R / RADAR_R, dot = (x, y, c, s = 2) => { const dx = (x - p.x) * k, dy = (y - p.y) * k; if (dx * dx + dy * dy > R * R) return; ctx.fillStyle = c; ctx.fillRect(Math.round(cx + dx - s / 2), Math.round(cy + dy - s / 2), s, s); };
+  for (const q of world.points) dot(q.x, q.y, capColor(q), 3);
+  if (world.extract) dot(world.extract.x, world.extract.y, '#6dff4a', 3);
+  for (const e of ents) { if (!e.alive || e === p) continue; if (e.team === 'A') dot(e.x, e.y, e.kind === 'truck' ? '#c8e8ff' : '#5aa0ff'); else dot(e.x, e.y, shouldDraw(e) ? '#ff3a3a' : 'rgba(255,90,60,0.35)'); }
+  ctx.strokeStyle = '#7dff3a'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(p.ta) * 6, cy + Math.sin(p.ta) * 6); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillRect(cx - 1, cy - 1, 2, 2);
+  text('RADAR 420M', cx, cy + R + 4, '#3a7a4a', 1, 'center');
+}
+function drawDoll(x, y) {
+  const p = player, a = p.armor, m = p.maxArmor, f = s => a[s] / m[s];
+  box(x, y, 58, 92);
+  const S = (s, bx, by, bw, bh) => { ctx.fillStyle = secCol(f(s)); ctx.fillRect(x + bx, y + by, bw, bh); if (f(s) <= 0) { ctx.fillStyle = '#ff3a3a'; ctx.fillRect(x + bx + bw / 2 - 1, y + by + bh / 2 - 1, 2, 2); } };
+  S('LA', 4, 6, 8, 18); S('LT', 13, 4, 9, 18); S('CT', 23, 2, 12, 22); S('RT', 36, 4, 9, 18); S('RA', 46, 6, 8, 18); S('LEGS', 15, 26, 28, 10);
+  text('BLINDAJE', x + 29, y + 39, '#6a8a6a', 1, 'center');
+  // calor
+  const hcol = p.heat > 85 ? ((G.t * 6 | 0) % 2 ? '#ff3a3a' : '#a01010') : p.heat > 70 ? '#ff9a2a' : '#ffd23a';
+  text('CALOR ' + Math.round(p.heat) + '%', x + 4, y + 48, hcol); bar(x + 4, y + 55, 50, 4, p.heat / 100, hcol, '#201000'); ctx.fillStyle = '#fff'; ctx.fillRect(x + 4 + 35, y + 54, 1, 6);
+  text('SALTO', x + 4, y + 63, p.fuel > 0.2 ? '#7fe6ff' : '#4a6a7a'); bar(x + 26, y + 64, 28, 3, p.fuel, '#7fe6ff', '#0a2030');
+  text('ALT ' + Math.round(p.z) + 'M', x + 4, y + 71, p.z > 0.5 ? '#7fe6ff' : '#4a6a7a');
+  text(Math.round(p.spd / SPD * 4.5) + ' KPH', x + 4, y + 80, '#a8c0a8');
+  if (p.inWater) text('AGUA', x + 54, y + 80, '#7ab0d8', 1, 'right');
+}
+function drawWeapons(x, y) {
+  const p = player, ws = p.weapons;
+  box(x, y, 132, ws.length * 8 + 6);
+  ws.forEach((w, i) => {
+    const yy = y + 3 + i * 8, ok = mountOk(p, w), rd = w.cd <= 0, far = G.hover && Math.hypot(G.hover.x - p.x, G.hover.y - p.y) > w.def.range * PXM && !(G.track && G.lock !== G.hover);
+    const tgt = (G.track && G.lock) || G.hover, tooFar = tgt && Math.hypot(tgt.x - p.x, tgt.y - p.y) > w.def.range * PXM;
+    const c = !ok ? '#4a2a2a' : tooFar ? '#8a6a3a' : rd ? '#7dff3a' : '#5a8a5a';
+    text('G' + (w.g + 1), x + 3, yy, ['#7dff3a', '#ffd23a', '#ff9a2a'][w.g]); text(w.def.name, x + 15, yy, c);
+    if (!ok) text('DESTRUIDA', x + 129, yy, '#ff3a3a', 1, 'right');
+    else if (tooFar) text('LEJOS', x + 129, yy, '#c08a3a', 1, 'right');
+    else bar(x + 92, yy + 1, 36, 3, 1 - Math.max(0, w.cd) / w.def.cd, rd ? '#7dff3a' : '#3a6a3a', '#102010');
+  });
+}
+function drawReticle() {
+  const p = player; if (!p || !p.alive) return;
+  const ax = G.aimX - G.cam.x, ay = G.aimY - G.cam.y;
+  const col = { READY: '#7dff3a', FREE: '#7fe6ff', TURNING: '#ffb030', ARC: '#ff3a3a', OFF: '#ff3a3a' }[G.fireState] || '#7dff3a';
+  // línea de apuntado del torso
+  const sx = p.x - G.cam.x, sy = p.y - G.cam.y, L = Math.min(Math.hypot(ax - sx, ay - sy), p.maxRange || 160);
+  ctx.strokeStyle = col; ctx.globalAlpha = 0.4; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(sx + Math.cos(p.ta) * p.r * 1.3, sy + Math.sin(p.ta) * p.r * 1.3); ctx.lineTo(sx + Math.cos(p.ta) * L, sy + Math.sin(p.ta) * L); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  if (p.air) { const vx = p.vx, vy = p.vy, t = (p.vz + Math.sqrt(Math.max(0, p.vz * p.vz + 2 * GRAV * (p.z - 0)))) / GRAV; const lx = sx + vx * t, ly = sy + vy * t; ctx.strokeStyle = '#7fe6ff'; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(lx, ly); ctx.stroke(); ctx.setLineDash([]); ctx.strokeRect(Math.round(lx) - 3.5, Math.round(ly) - 3.5, 7, 7); }
+  const tgt = (G.track && G.lock) || G.hover;
+  if (tgt && tgt.alive) {
+    const tx = Math.round(tgt.x - G.cam.x), ty = Math.round(tgt.y - G.cam.y), r = Math.round(tgt.r * 1.5), c2 = G.track ? '#ff3a3a' : '#ffd23a';
+    ctx.fillStyle = c2; for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.fillRect(tx + dx * r - (dx > 0 ? 3 : 0), ty + dy * r, 4, 1); ctx.fillRect(tx + dx * r, ty + dy * r - (dy > 0 ? 3 : 0), 1, 4); }
+    const d = Math.round(Math.hypot(tgt.x - p.x, tgt.y - p.y) / PXM);
+    text(tgt.name, tx, ty - r - 9, c2, 1, 'center'); text(d + 'M', tx, ty + r + 3, c2, 1, 'center');
+    const hp = tgt.kind === 'mech' ? armorFrac(tgt) : tgt.hp / tgt.maxHp; bar(tx - 12, ty + r + 10, 24, 2, hp, '#ff5a3a', '#300');
+    if (G.track) text('SEGUIMIENTO', tx, ty + r + 15, '#ff3a3a', 1, 'center');
+  }
+  if (TOUCH && aimMode === 'touch' && !TCH.fire) return;
+  const g = 3 + (G.fireState === 'TURNING' ? 2 : 0); ctx.fillStyle = col;
+  const mx = Math.round(ax), my = Math.round(ay);
+  ctx.fillRect(mx - g - 4, my, 4, 1); ctx.fillRect(mx + g + 1, my, 4, 1); ctx.fillRect(mx, my - g - 4, 1, 4); ctx.fillRect(mx, my + g + 1, 1, 4); ctx.fillRect(mx, my, 1, 1);
+  const lab = { READY: 'FUEGO', FREE: 'LIBRE', TURNING: 'GIRANDO TORSO', ARC: 'FUERA DE ARCO DEL TORSO', OFF: 'APAGADO' }[G.fireState];
+  if (lab) text(lab, mx, my + 9, col, 1, 'center');
+}
+function edgeMarker(x, y, label, col) {
+  const sx = x - G.cam.x, sy = y - G.cam.y; if (sx > 0 && sx < W && sy > 0 && sy < H) return;
+  const ax = clamp(sx, 16, W - 16), ay = clamp(sy, 34, H - 44), a = Math.atan2(sy - ay, sx - ax);
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(ax + Math.cos(a) * 6, ay + Math.sin(a) * 6); ctx.lineTo(ax + Math.cos(a + 2.4) * 4, ay + Math.sin(a + 2.4) * 4); ctx.lineTo(ax + Math.cos(a - 2.4) * 4, ay + Math.sin(a - 2.4) * 4); ctx.fill();
+  const d = player ? Math.round(Math.hypot(x - player.x, y - player.y) / PXM) : 0;
+  text(label + (d ? ' ' + d + 'M' : ''), ax, ay + 6, col, 1, 'center');
+}
+function drawSidePanel(x, y) {
+  if (G.mode === 'train') {
+    if (!G.showLessons) return;
+    const L = G.lessons; box(x, y, 136, L.length * 7 + 12);
+    text('LECCIONES ' + L.filter(l => l.done).length + '/' + L.length, x + 3, y + 3, '#7fe6ff');
+    L.forEach((l, i) => text((l.done ? '* ' : '- ') + l.n, x + 3, y + 11 + i * 7, l.done ? '#3aff6a' : '#a8c0a8'));
+    return;
+  }
+  const list = ents.filter(e => e.team === 'A' && e.kind === 'mech' && !e.isPlayer && (G.mode === 'strat' ? e.sid : true));
+  const allyNames = G.mode === 'strat' ? [1, 2, 3, 4, 5, 6] : null;
+  box(x, y, 136, 12 + (G.mode === 'strat' ? 6 : 4) * 7 + 2);
+  if (G.mode === 'battle') { const names = { follow: 'SEGUIDME', attack: 'ATACAD MI BLANCO', objective: G.objId === 'escolta' ? 'PROTEGED CONVOY' : 'AL OBJETIVO', free: 'LIBRE ACCION' }; text('ESCUADRA: ' + names[G.squadOrder], x + 3, y + 3, '#7fe6ff'); }
+  else text('COMPAÑIA · ENTER: MAPA', x + 3, y + 3, '#7fe6ff');
+  const rows = G.mode === 'strat' ? allyNames.map(sid => ({ sid, u: ents.find(e => e.alive && e.team === 'A' && e.sid === sid) })) : [2, 3, 4, 5].map(n => ({ name: 'LANZA-' + n, u: ents.find(e => e.alive && e.team === 'A' && e.name === 'LANZA-' + n) }));
+  rows.forEach((r, i) => {
+    const yy = y + 11 + i * 7, nm = r.u ? r.u.name : (r.name || 'LANZA-' + r.sid);
+    if (r.u && r.u.isPlayer) { text(nm + ' (TU)', x + 3, yy, '#7dff3a'); return; }
+    if (!r.u) { const rs = G.respawns.find(q => q.team === 'A' && (q.spec.name === nm)); text(nm, x + 3, yy, '#7a5a5a'); text(rs ? 'REFUERZO ' + Math.ceil(rs.t - G.missionT) + 'S' : 'EYECTADO', x + 133, yy, '#ff5a3a', 1, 'right'); return; }
+    text(nm, x + 3, yy, '#a8c0a8'); bar(x + 46, yy + 1, 22, 3, armorFrac(r.u), '#7dff3a', '#200'); text(r.u.ai ? r.u.ai.status : '', x + 133, yy, '#8ac8ff', 1, 'right');
+  });
+}
+function drawHUD() {
+  const p = player;
+  drawMissionBar();
+  if (!p || !p.alive) {
+    if (G.mode === 'battle') { const r = G.respawns.find(q => q.spec.isPlayer); text(r ? 'EYECTADO · NUEVO MECH EN ' + Math.ceil(r.t - G.missionT) + 'S' : 'SIN REFUERZOS', W / 2, H / 2 + 30, '#ff6a3a', 1, 'center'); }
+    drawMsg(); return;
+  }
+  drawDoll(4, 4); drawRadar(); drawSidePanel(W - 140, 86);
+  drawWeapons(4, H - p.weapons.length * 8 - 10);
+  if (G.mode !== 'train') { for (const q of world.points) edgeMarker(q.x, q.y, q.name, capColor(q)); if (world.extract) edgeMarker(world.extract.x, world.extract.y, 'EXTRACCION', '#6dff4a'); const lead = G.trucks.find(t => t.alive && !t.done); if (lead) edgeMarker(lead.x, lead.y, 'CONVOY', '#8ac8ff'); }
+  if (G.track && G.lock) edgeMarker(G.lock.x, G.lock.y, 'BLANCO', '#ff3a3a');
+  drawReticle();
+  const mode = G.track ? 'SEGUIMIENTO [R]' : aimMode === 'keys' ? 'APUNTADO CON FLECHAS [R]' : aimMode === 'pad' ? 'APUNTADO CON MANDO' : aimMode === 'touch' ? 'APUNTADO TACTIL' : 'APUNTADO CON RATON [R]';
+  text(mode, W - 4, H - 10, '#4a7a5a', 1, 'right');
+  if (G.thermal) text('TERMICA [V]', W - 4, H - 18, '#ff6ae0', 1, 'right');
+  if (G.ejectT > 0) { text('EYECCION', W / 2, H * 0.62, '#ff6a3a', 1, 'center'); bar(W / 2 - 30, H * 0.62 + 8, 60, 4, G.ejectT / 1.2, '#ff6a3a', '#300'); }
+  if (p.shutdown > 0) { text('APAGADO · REINICIO EN ' + p.shutdown.toFixed(1) + 'S', W / 2, H * 0.6, '#ff3a3a', 2, 'center'); crtStatic = 0.18; }
+  else if (p.heat > 85 && (G.t * 3 | 0) % 2) text('¡CALOR CRITICO!', W / 2, H * 0.6, '#ff3a3a', 1, 'center');
+  drawMsg();
+  if (TOUCH) drawTouch();
+}

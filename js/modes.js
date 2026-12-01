@@ -1,0 +1,334 @@
+'use strict';
+// =====================================================================
+//  Control del jugador, entrenamiento y reglas de batalla
+//  (batalla 5 vs 5 y estrategia 6 vs 6 comparten objetivos y refuerzos)
+// =====================================================================
+const CAP_R = 48;            // radio de un punto de captura (96 m)
+const ALLY_ROSTER = ['centinela', 'halcon', 'titan', 'centinela'];
+// enemigos por dificultad (los 5 primeros en batalla, los 6 en estrategia)
+const ENEMY_ROSTER = [['halcon', 'halcon', 'centinela', 'centinela', 'halcon', 'centinela'], ['halcon', 'centinela', 'centinela', 'halcon', 'titan', 'centinela'], ['centinela', 'titan', 'titan', 'goliat', 'centinela', 'titan']];
+const touchPlaying = () => G.state === 'play' && G.view === 'pilot' && player && player.alive;
+function onBlur() { if (G.state === 'play') { G.state = 'pause'; G.pauseSel = 0; setJetSound(false); } }
+
+// ---------- jugador ----------
+function visibleEnemies() { return ents.filter(o => o.alive && o.team !== player.team && !o.done && o.kind !== 'truck' && visToPlayer(o)); }
+function lockNearest() {
+  const v = visibleEnemies().sort((a, b) => dist(a, player) - dist(b, player));
+  if (!v.length) { msg('SIN BLANCOS VISIBLES', '#ff9a3a', 1.2); SFX.deny(); return; }
+  G.lock = v[0]; G.track = true; SFX.lock(); lesson('lock');
+}
+function cycleTarget(d) {
+  const v = visibleEnemies().sort((a, b) => dist(a, player) - dist(b, player)); if (!v.length) return;
+  const i = v.indexOf(G.lock); G.lock = v[(i + d + v.length) % v.length]; G.track = true; SFX.lock();
+}
+function fireGroup(p, g, tgt, ax, ay) {
+  let n = 0;
+  for (const w of p.weapons) {
+    if (w.g !== g || w.cd > 0 || !mountOk(p, w)) continue;
+    if (tgt && Math.hypot(tgt.x - p.x, tgt.y - p.y) > w.def.range * PXM) continue;
+    fireWeapon(p, w, tgt, ax, ay, 0); n++;
+  }
+  if (n) lesson('g' + (g + 1));
+}
+function updatePlayer(dt) {
+  const p = player;
+  let mx = (K('d') ? 1 : 0) - (K('a') ? 1 : 0), my = (K('s') ? 1 : 0) - (K('w') ? 1 : 0);
+  if (pad) { mx += pad.mx; my += pad.my; } if (TOUCH) { mx += TCH.mx; my += TCH.my; }
+  const mm = Math.min(1, Math.hypot(mx, my)), want = mm > 0.15 ? Math.atan2(my, mx) : null;
+  // apuntado
+  let kx = (K('arrowright') ? 1 : 0) - (K('arrowleft') ? 1 : 0), ky = (K('arrowdown') ? 1 : 0) - (K('arrowup') ? 1 : 0), keyFire = false;
+  if (G.track) { if (pressed.arrowright) cycleTarget(1); if (pressed.arrowleft) cycleTarget(-1); kx = ky = 0; }
+  if (kx || ky) { aimMode = 'keys'; G.keyAim = Math.atan2(ky, kx); keyFire = true; }
+  if (pad && pad.aimMag > 0.35) { aimMode = 'pad'; G.keyAim = Math.atan2(pad.ay, pad.ax); G.track = false; }
+  if (TOUCH && TCH.fire) { aimMode = 'touch'; G.keyAim = TCH.aim; keyFire = true; G.track = false; }
+  if (mouse.moved > 6 && !TOUCH) { aimMode = 'mouse'; if (G.track) { G.track = false; G.lock = null; } }
+  if (pressed.q || pressed.tab) lockNearest();
+  if (pressed.r) { if (G.track) { G.track = false; G.lock = null; msg('SEGUIMIENTO DESACTIVADO', '#7fe6ff', 1); } else lockNearest(); }
+  if (G.track && G.lock && (!G.lock.alive || !visToPlayer(G.lock))) { G.track = false; G.lock = null; msg('BLANCO PERDIDO', '#ff9a3a', 1.2); }
+  let tgt = null, ax, ay;
+  if (G.track && G.lock) { tgt = G.lock; ax = tgt.x; ay = tgt.y; }
+  else if (aimMode === 'mouse') {
+    ax = mouse.x + G.cam.x; ay = mouse.y + G.cam.y;
+    let bd = 1e9; for (const o of ents) { if (!o.alive || o.team === p.team || o.done || o.kind === 'truck' && o.team === p.team) continue; const d = Math.hypot(o.x - ax, o.y - ay); if (d < o.r + 6 && d < bd && visToPlayer(o)) { bd = d; tgt = o; } }
+  } else {
+    const c = Math.cos(G.keyAim), s = Math.sin(G.keyAim); ax = p.x + c * 140; ay = p.y + s * 140;
+    let bs = 1e9; for (const o of visibleEnemies()) { const a = Math.abs(wrap(Math.atan2(o.y - p.y, o.x - p.x) - G.keyAim)), d = dist(o, p); if (a < 0.32 && d * (1 + a * 2) < bs) { bs = d * (1 + a * 2); tgt = o; } }
+    if (tgt) { ax = tgt.x; ay = tgt.y; }
+  }
+  if (tgt && tgt !== G.hover) G.hoverT = G.t;
+  G.hover = tgt; G.aimX = ax; G.aimY = ay;
+  const aimA = Math.atan2(ay - p.y, ax - p.x);
+  // piernas: WASD en ejes de pantalla; parado y fuera del arco, giran hacia la mira
+  let legW = want, mag = mm;
+  if (want == null && Math.abs(wrap(aimA - p.h)) > TORSO_LIMIT * 0.85) { legW = aimA; mag = 0.01; }
+  p.jet = K('shift') || TCH.jet;
+  const h0 = p.h;
+  driveMech(p, dt, legW, mag);
+  aimTorso(p, dt, aimA);
+  setJetSound(p.jetVis);
+  // lecciones de movimiento
+  if (G.mode === 'train') { G.walked += Math.hypot(p.vx, p.vy) * dt; G.turned += Math.abs(wrap(p.h - h0)); if (G.walked > 60) lesson('walk'); if (G.turned > 2.6) lesson('turn'); if (Math.abs(wrap(p.ta - p.h)) > 0.8) lesson('torso'); if (p.z > 8) lesson('jump'); if (p.heat > 70) lesson('heat'); if (p.inWater) lesson('water'); }
+  const off = Math.abs(wrap(aimA - p.ta)), outArc = Math.abs(wrap(aimA - p.h)) > TORSO_LIMIT + FIRE_ARC * 0.5;
+  G.fireState = p.shutdown > 0 ? 'OFF' : outArc ? 'ARC' : off > FIRE_ARC ? 'TURNING' : tgt ? 'READY' : 'FREE';
+  if (p.shutdown > 0) return;
+  const g1 = (mouse.down && !TOUCH) || K('j') || keyFire || K('padg1');
+  // botón derecho mantenido: el cañón dispara solo en cuanto recarga · espacio: andanada de misiles al punto apuntado
+  const g2 = mouse.rdown || K('f') || K('k') || K('padg2') || TCH.g2;
+  const g3 = K(' ') || K('e') || K('l') || K('padg3') || TCH.g3;
+  if ((g1 || g2 || g3) && (G.fireState === 'READY' || G.fireState === 'FREE')) {
+    if (g1) fireGroup(p, 0, tgt, ax, ay); if (g2) fireGroup(p, 1, tgt, ax, ay); if (g3) fireGroup(p, 2, tgt, ax, ay);
+  }
+}
+function updateCamera(dt, snap) {
+  let fx, fy;
+  if (player && player.alive) {
+    fx = player.x; fy = player.y;
+    if (aimMode === 'mouse' && !G.track) { fx += (mouse.x - W / 2) * 0.28; fy += (mouse.y - H / 2) * 0.28; }
+    else if (G.track && G.lock) { fx += (G.lock.x - player.x) * 0.3; fy += (G.lock.y - player.y) * 0.3; }
+    else { fx += Math.cos(G.keyAim) * 50; fy += Math.sin(G.keyAim) * 50; }
+  } else {
+    const pd = pods.find(p => p.player), ally = ents.find(e => e.alive && e.team === 'A' && e.kind === 'mech');
+    if (pd) { fx = pd.x; fy = pd.y; }
+    else if (G.respawns.some(r => r.spec && r.spec.isPlayer) || !ally) { const b = world.bases.A; fx = b.x; fy = b.y; }
+    else { fx = ally.x; fy = ally.y; }   // sin refuerzos: sigue a un aliado
+  }
+  const tx = clamp(fx - W / 2, 0, world.w * TS - W), ty = clamp(fy - H / 2, 0, world.h * TS - H);
+  const k = snap ? 1 : Math.min(1, dt * 6); G.cam.x += (tx - G.cam.x) * k; G.cam.y += (ty - G.cam.y) * k;
+}
+
+// ---------- arranque común ----------
+function resetWorldState() {
+  ents = []; projs = []; beams = []; parts = []; flashes = []; popups = []; wrecks = []; pods = [];
+  player = null; G.lock = null; G.track = false; G.hover = null; G.thermal = false; G.score = 0; G.kills = 0; G.missionT = 0; G.respawns = [];
+  G.msgT = 0; G.ejectT = 0; G.squadOrder = 'free'; G.squadTarget = null; G.squadPoint = -1; G.trucks = []; G.cap = null; G.cq = null; G.view = 'pilot'; G.strat = null;
+  G.delivered = 0; G.lost = 0; G.result = null; G.inten = 0; aimMode = TOUCH ? 'touch' : 'mouse';
+}
+function playerSpec() { const h = loadHangar(); return { chId: h.ch, cfg: h.cfg }; }
+function freeSpot(cx, cy, r, R) {
+  for (let i = 0; i < 40; i++) { const a = R ? R() * 6.283 : rand(0, 6.283), d = (R ? R() : Math.random()) * r, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d, tx = Math.floor(x / TS), ty = Math.floor(y / TS);
+    let ok = true; for (let oy = -1; oy <= 1 && ok; oy++) for (let ox = -1; ox <= 1 && ok; ox++) { const v = tget(tx + ox, ty + oy); if (v === T_B || v === T_R || v === T_WA) ok = false; }
+    if (ok && !ents.some(e => e.alive && Math.hypot(e.x - x, e.y - y) < 22)) return { x, y }; }
+  return { x: cx, y: cy };
+}
+function startMission() {
+  auInit(); resetWorldState();
+  G.mode = MODES[G.modeI].id; G.objId = G.mode === 'train' ? null : OBJECTIVES[G.objI].id;
+  const seed = Math.random() * 1e9 | 0;
+  genWorld(MAPS[G.mapI].id, seed, { mode: G.mode, obj: G.objId });
+  if (G.mode === 'train') startTraining(); else if (G.mode === 'battle') startBattle(); else startStrategy();
+  G.state = 'play';
+  updateCamera(0, true);
+}
+
+// ---------- entrenamiento ----------
+const LESSONS = [
+  ['walk', 'CAMINA (WASD)'], ['turn', 'CAMBIA DE DIRECCION'], ['torso', 'APUNTA EL TORSO (RATON)'], ['lock', 'FIJA UN BLANCO (Q / TAB)'],
+  ['g1', 'AMETRALLADORA (CLIC IZQ)'], ['g2', 'CAÑON (CLIC DER)'], ['g3', 'MISILES (ESPACIO)'], ['kill', 'DESTRUYE UNA DIANA'],
+  ['jump', 'SALTA CON PROPULSORES (SHIFT)'], ['heat', 'SUPERA EL 70% DE CALOR'], ['water', 'REFRIGERATE EN EL AGUA'], ['tree', 'DERRIBA UN ARBOL'], ['thermal', 'VISION TERMICA (V)'],
+];
+function startTraining() {
+  const c = world.bases.A, s = playerSpec();
+  player = makeMech(s.chId, s.cfg, 'A', c.x, c.y + 40, { name: 'LANZA-1' }); player.isPlayer = true; ents.push(player);
+  G.trainArmed = false; G.trainQ = []; G.walked = 0; G.turned = 0; G.showLessons = true;
+  const hasW = world.t.some(v => v === T_WA), hasT = world.t.some(v => v === T_TR);
+  G.lessons = LESSONS.filter(([id]) => (id !== 'water' || hasW) && (id !== 'tree' || hasT) && (!/^g\d$/.test(id) || player.weapons.some(w => w.g === +id[1] - 1))).map(([id, n]) => ({ id, n, done: false }));
+  for (let i = 0; i < 3; i++) spawnTrainTarget('static', i);
+  for (let i = 0; i < 2; i++) spawnTrainTarget('moving', i);
+  spawnTrainTarget('tank', 0);
+  msg('ENTRENAMIENTO', '#7fe6ff', 3, 'PRACTICA LIBRE: NO HAY MUERTE');
+}
+function spawnTrainTarget(kind, i) {
+  const c = world.bases.A;
+  if (kind === 'static') { const a = -Math.PI / 2 + (i - 1) * 0.5 + rand(-0.15, 0.15), d = rand(80, 125), p = freeSpot(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, 10); ents.push(makeTarget(p.x, p.y)); }
+  else if (kind === 'moving') { const a = rand(0, 6.283), d = rand(70, 110), p = freeSpot(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, 10); ents.push(makeTarget(p.x, p.y, { moving: true, mdir: a + Math.PI / 2 })); }
+  else { const p = freeSpot(c.x, c.y - 120, 40); const t = makeTank('B', p.x, p.y); makeAI(t); ents.push(t); }
+}
+function lesson(id) {
+  if (G.mode !== 'train' || !G.lessons) return;
+  const l = G.lessons.find(l => l.id === id); if (!l || l.done) return;
+  l.done = true; SFX.ok(); popup(player.x, player.y - 20, 'LECCION: ' + l.n.replace(/ \(.*\)/, ''), '#7dff3a');
+  if (G.lessons.every(l => l.done)) msg('¡ENTRENAMIENTO COMPLETADO!', '#7dff3a', 3.5, 'YA DOMINAS EL MECH. PRUEBA UNA BATALLA');
+}
+function onTreeDown(x, y) { if (player && player.alive && G.mode === 'train' && Math.hypot(player.x - x, player.y - y) < player.r + 24) lesson('tree'); }
+function updateTraining(dt) {
+  const p = player;
+  if (pressed.n) { spawnTrainTarget('static', rint(0, 2)); SFX.sw(); }
+  if (pressed.o) { G.trainArmed = !G.trainArmed; msg(G.trainArmed ? 'BLANCOS ARMADOS' : 'BLANCOS DESARMADOS', G.trainArmed ? '#ff6a3a' : '#7dff3a', 1.6); SFX.sw(); }
+  if (pressed.i) G.showLessons = !G.showLessons;
+  // reparación lenta
+  if (p.alive && G.t - p.lastHitT > 3) for (const s of SECTIONS) p.armor[s] = Math.min(p.maxArmor[s], p.armor[s] + 2 * dt);
+  for (let i = G.trainQ.length - 1; i >= 0; i--) if (G.t >= G.trainQ[i].t) { spawnTrainTarget(G.trainQ[i].kind, 1); G.trainQ.splice(i, 1); }
+}
+
+// ---------- batalla (y estrategia) ----------
+function teamSpawn(team, i, n) {
+  const b = world.bases[team], dir = team === 'A' ? -1 : 1, row = i < 3 ? 0 : 1, col = i < 3 ? i - 1 : i - 4 + (n > 5 ? 0.5 : 0);
+  let x = b.x + col * 36, y = b.y + row * 30 * -dir;
+  if (G.objId === 'escolta' && team === 'B') { x = b.x - row * 30; y = b.y + col * 36; }
+  return freeSpot(x, y, 14);
+}
+function spawnUnit(team, spec, i, n) {
+  const p = spec.pos || teamSpawn(team, i, n);
+  const e = makeMech(spec.chId, spec.cfg, team, p.x, p.y, { name: spec.name, sid: spec.sid, skill: team === 'B' ? DIFFS[G.diffI].skill : 0.6, h: team === 'A' ? -Math.PI / 2 : (G.objId === 'escolta' ? Math.PI : Math.PI / 2) });
+  e.spec = spec; ents.push(e);
+  if (spec.isPlayer) { e.isPlayer = true; player = e; } else makeAI(e, { slot: spec.slot, home: world.bases[team] });
+  return e;
+}
+function startBattle() {
+  setupObjectiveState();
+  const s = playerSpec();
+  spawnUnit('A', { chId: s.chId, cfg: s.cfg, name: 'LANZA-1', isPlayer: true, slot: -1 }, 0, 5);
+  ALLY_ROSTER.forEach((c, i) => spawnUnit('A', { chId: c, cfg: defaultConfig(chassisById(c)), name: 'LANZA-' + (i + 2), slot: i }, i + 1, 5));
+  ENEMY_ROSTER[G.diffI].slice(0, 5).forEach((c, i) => spawnUnit('B', { chId: c, cfg: defaultConfig(chassisById(c)), name: ENEMY_NAMES[c] + ' ' + (i + 1), slot: i }, i, 5));
+  const o = OBJECTIVES[G.objI];
+  msg('BATALLA: ' + o.name, '#ffd23a', 3.5, o.d);
+}
+function setupObjectiveState() {
+  G.tickets = { A: 10, B: 10 }; G.timeLimit = OBJECTIVES[G.objI].time;
+  if (G.objId === 'asalto' || G.objId === 'defensa') G.cap = { prog: 0, contested: false, att: 0, def: 0 };
+  if (G.objId === 'conquista') G.cq = { bar: [0, 0, 0], owner: [null, null, null], score: { A: 0, B: 0 }, acc: 0 };
+  if (G.objId === 'escolta' && world.route) {
+    const r0 = world.route[0];
+    for (let i = 0; i < 3; i++) { const t = makeTruck('A', r0.x, r0.y + i * 34, i); ents.push(t); G.trucks.push(t); }
+    G.convoyT = 8; G.ambushT = 35;
+  }
+}
+// ¿cuántos mechs de cada bando hay en el radio de un punto?
+function countIn(p, r) { let a = 0, b = 0; for (const e of ents) { if (!e.alive || e.kind !== 'mech') continue; if (Math.hypot(e.x - p.x, e.y - p.y) < r) e.team === 'A' ? a++ : b++; } return [a, b]; }
+function updateBattle(dt) {
+  const o = G.objId;
+  // órdenes a la escuadra
+  if (G.mode === 'battle' && G.view === 'pilot') {
+    if (pressed['1'] || pressed.padu) squadOrder('follow');
+    if (pressed['2'] || pressed.padr) squadOrder('attack');
+    if (pressed['3'] || pressed.padd) squadOrder('objective');
+    if (pressed['4'] || pressed.padl) squadOrder('free');
+    // eyección voluntaria
+    if (player && player.alive && K('z')) { G.ejectT += dt; if (G.ejectT >= 1.2) { G.ejectT = 0; msg('¡EYECCIÓN!', '#ff6a3a', 2); kill(player, null); } } else G.ejectT = 0;
+  }
+  // objetivos
+  if (G.cap) {
+    const p = world.points[0], [a, b] = countIn(p, CAP_R), atk = o === 'asalto' ? a : b, def = o === 'asalto' ? b : a;
+    const rate = [0, 1 / 60, 1 / 42, 1 / 32][Math.min(atk, 3)];
+    const before = G.cap.prog;
+    if (atk > 0 && def === 0) G.cap.prog = Math.min(1, G.cap.prog + rate * dt);
+    else if (def > 0 && atk === 0) G.cap.prog = Math.max(0, G.cap.prog - dt / 40);
+    G.cap.contested = atk > 0 && def > 0; G.cap.att = atk; G.cap.def = def;
+    if (Math.floor(before * 4) < Math.floor(G.cap.prog * 4) && G.cap.prog < 1) { SFX.radio(); msg('CAPTURA ' + Math.round(G.cap.prog * 100) + '%', o === 'asalto' ? '#7fe6ff' : '#ff6a3a', 1.5); }
+    if (G.cap.prog >= 1) return endMission(o === 'asalto', o === 'asalto' ? 'PUNTO ALFA CAPTURADO' : 'EL ENEMIGO HA CAPTURADO ALFA');
+  }
+  if (G.cq) {
+    world.points.forEach((p, i) => {
+      const [a, b] = countIn(p, CAP_R), q = G.cq;
+      if (a > 0 && b === 0) q.bar[i] = Math.min(100, q.bar[i] + 10 * Math.pow(Math.min(a, 3), 0.6) * dt);
+      else if (b > 0 && a === 0) q.bar[i] = Math.max(-100, q.bar[i] - 10 * Math.pow(Math.min(b, 3), 0.6) * dt);
+      const prev = q.owner[i];
+      if (q.bar[i] >= 100) q.owner[i] = 'A'; else if (q.bar[i] <= -100) q.owner[i] = 'B';
+      else if ((prev === 'A' && q.bar[i] < 0) || (prev === 'B' && q.bar[i] > 0)) q.owner[i] = null;
+      if (prev !== q.owner[i]) { if (q.owner[i] === 'A') { SFX.capture(); msg(p.name + ' CAPTURADO', '#7fe6ff', 2); } else if (q.owner[i] === 'B') { SFX.radio(); msg('EL ENEMIGO TOMA ' + p.name, '#ff6a3a', 2); } else msg(p.name + ' NEUTRAL', '#c8d0c0', 1.5); }
+    });
+    G.cq.acc += dt; while (G.cq.acc >= 1) { G.cq.acc--; for (const ow of G.cq.owner) if (ow) G.cq.score[ow]++; }
+    if (G.cq.score.A >= 250) return endMission(true, 'LLEGÁIS A 250 PUNTOS');
+    if (G.cq.score.B >= 250) return endMission(false, 'EL ENEMIGO LLEGA A 250 PUNTOS');
+  }
+  if (o === 'escolta') {
+    if (G.missionT >= G.convoyT && !G.convoyMsg) { G.convoyMsg = true; msg('EL CONVOY SE PONE EN MARCHA', '#7fe6ff', 2.2); SFX.radio(); }
+    if (G.delivered >= 2) return endMission(true, 'DOS CAMIONES HAN LLEGADO A LA EXTRACCIÓN');
+    if (G.lost >= 2) return endMission(false, 'SE HAN PERDIDO DOS CAMIONES');
+  }
+  // tiempo
+  if (G.missionT >= G.timeLimit) {
+    if (o === 'asalto') return endMission(false, 'SE ACABÓ EL TIEMPO');
+    if (o === 'defensa') return endMission(true, 'HABÉIS RESISTIDO HASTA EL FINAL');
+    if (o === 'conquista') return endMission(G.cq.score.A > G.cq.score.B, G.cq.score.A > G.cq.score.B ? 'MÁS PUNTOS AL ACABAR EL TIEMPO' : 'EL ENEMIGO TIENE MÁS PUNTOS');
+    if (o === 'escolta') return endMission(false, 'EL CONVOY NO LLEGÓ A TIEMPO');
+  }
+  // refuerzos
+  for (let i = G.respawns.length - 1; i >= 0; i--) {
+    const r = G.respawns[i]; if (G.missionT < r.t) continue;
+    G.respawns.splice(i, 1);
+    const e = spawnUnit(r.team, r.spec, rint(0, 4), 5);
+    if (r.spec.isPlayer) { msg('NUEVO MECH DESPLEGADO', '#7dff3a', 2); G.view = 'pilot'; }
+    if (G.mode === 'strat' && r.team === 'A') { e.isPlayer = false; makeAI(e, { slot: r.spec.slot }); e.ai.cmd = { type: 'hold', x: e.x, y: e.y - 30 }; }
+  }
+  // sin refuerzos y sin mechs
+  for (const t of ['A', 'B']) {
+    if (G.tickets[t] <= 0 && !ents.some(e => e.alive && e.team === t && e.kind === 'mech') && !G.respawns.some(r => r.team === t))
+      return endMission(t === 'B', t === 'B' ? 'EL ENEMIGO SE HA QUEDADO SIN MECHS' : 'OS HABÉIS QUEDADO SIN MECHS');
+  }
+}
+function squadOrder(o) {
+  const names = { follow: 'SEGUIDME', attack: 'ATACAD MI BLANCO', objective: G.objId === 'escolta' ? 'PROTEGED EL CONVOY' : 'AL OBJETIVO', free: 'LIBRE ACCIÓN' };
+  if (o === 'attack') { const t = (G.track && G.lock) || G.hover; if (!t || !t.alive) { msg('FIJA ANTES UN BLANCO (Q)', '#ff9a3a', 1.6); SFX.deny(); return; } G.squadTarget = t; }
+  if (o === 'objective' && G.objId === 'conquista') { let i = nearestPoint(player, (p, k) => G.cq.owner[k] !== 'A'); if (i < 0) i = nearestPoint(player); G.squadPoint = i; }
+  G.squadOrder = o;
+  for (const e of ents) if (e.ai && e.team === 'A') { e.ai.think = 0; e.ai.path = null; }
+  const ally = ents.filter(e => e.alive && e.team === 'A' && !e.isPlayer && e.kind === 'mech');
+  SFX.radio(); msg('ORDEN: ' + names[o], '#7fe6ff', 1.8);
+  if (ally.length) { const a = pick(ally); popup(a.x, a.y - 20, a.name + ': ' + pick(['¡RECIBIDO!', '¡ENTENDIDO!', '¡A LA ORDEN!', '¡VAMOS!']), '#8ac8ff'); }
+}
+function onKill(e, attacker) {
+  if (G.mode === 'train') {
+    if (e.kind === 'target' || e.kind === 'tank') { G.trainQ.push({ t: G.t + 4, kind: e.kind === 'tank' ? 'tank' : e.moving ? 'moving' : 'static' }); if (attacker && attacker.isPlayer) { lesson('kill'); popup(e.x, e.y - 12, e.name + ' DESTRUIDA', '#7dff3a'); } }
+    return;
+  }
+  const mult = G.diffI === 2 ? 1.5 : 1;
+  if (e.team === 'B' && attacker && attacker.team === 'A') {
+    const pts = Math.round(e.value * mult * (attacker.isPlayer ? 1 : 0.25));
+    G.score += pts; if (attacker.isPlayer) { G.kills++; popup(e.x, e.y - 14, '+' + pts, '#ffd23a'); }
+  }
+  if (e.kind === 'truck') { G.lost++; msg('¡' + e.name + ' DESTRUIDO!', '#ff3a3a', 2.4, 'QUEDAN ' + G.trucks.filter(t => t.alive).length); SFX.radio(); return; }
+  if (e.kind !== 'mech') return;
+  if (G.tickets[e.team] > 0) { G.tickets[e.team]--; G.respawns.push({ team: e.team, t: G.missionT + (e.isPlayer || (G.mode === 'strat' && e.team === 'A') ? 8 : 10), spec: e.spec }); }
+  if (e.isPlayer) {
+    G.lock = null; G.track = false; setJetSound(false);
+    if (G.mode === 'strat') leavePilot(true);
+    else msg('MECH DESTRUIDO: EYECCIÓN', '#ff3a3a', 3, G.tickets.A > 0 || G.respawns.some(r => r.spec.isPlayer) ? 'REAPARECES EN LA BASE' : 'SIN REFUERZOS');
+  } else if (e.team === 'A') popup(e.x, e.y - 16, e.name + ' CAÍDO', '#ff6a3a');
+  else popup(e.x, e.y - 16, 'ENEMIGO DESTRUIDO', '#7dff3a');
+  if (G.squadTarget === e) { G.squadOrder = 'free'; G.squadTarget = null; }
+}
+function onTruckArrive(t) { G.delivered++; SFX.capture(); msg(t.name + ' EN LA EXTRACCIÓN', '#7dff3a', 2.4, G.delivered + ' DE 2'); }
+function onTileCollapse() { }
+function endMission(win, reason) {
+  if (G.state !== 'play') return;
+  const bonus = win ? 500 * (G.diffI === 2 ? 1.5 : 1) : 0; G.score += bonus;
+  const key = 'rec_' + G.mode + '_' + G.objId, rec = store.get(key, 0), newRec = G.score > rec;
+  if (newRec) store.set(key, G.score);
+  G.result = { win, reason, score: G.score, kills: G.kills, time: G.missionT, bonus, newRec, rec: Math.max(rec, G.score) };
+  G.state = 'result'; G.resultT = 0; setJetSound(false);
+  if (win) SFX.win(); else SFX.lose();
+}
+
+// ---------- actualización de la misión ----------
+function updateMission(dt) {
+  pathBudget = 3;
+  if (pressed.v && G.view === 'pilot') { G.thermal = !G.thermal; SFX.sw(); lesson('thermal'); }
+  if (pressed.t) { PALI = (PALI + 1) % PALETTES.length; store.set('pal', PALI); msg('PALETA CRT: ' + PALETTES[PALI][0], '#c8d0c0', 1.2); }
+  if (mouse.wheel && G.view === 'pilot') { setZoom(clamp(ZI + Math.sign(mouse.wheel), 0, ZOOMS.length - 1)); }
+  if ((pressed['+'] || pressed['=']) && G.view === 'pilot') setZoom(Math.max(0, ZI - 1));
+  if (pressed['-'] && G.view === 'pilot') setZoom(Math.min(ZOOMS.length - 1, ZI + 1));
+  const sim = !(G.mode === 'strat' && G.strat && (G.strat.phase === 'deploy' || (G.strat.paused && G.view === 'map')));
+  if (G.mode === 'strat') updateStrategyInput(dt);
+  if (sim) {
+    G.missionT += dt;
+    for (const e of ents) {
+      if (!e.alive) continue;
+      for (const w of e.weapons) w.cd -= dt;
+      e.flash -= dt;
+      if (e === player && G.view === 'pilot') updatePlayer(dt);
+      else if (e.kind === 'truck') updateTruck(e, dt);
+      else if (e.kind === 'target') updateTarget(e, dt);
+      else if (e.ai) updateAI(e, dt);
+      else driveMech(e, dt, null);
+      updateHeat(e, dt);
+      if (e.visA && G.t - e.visA < VIS_GRACE) e.lastKnown = { x: e.x, y: e.y, t: G.t };
+    }
+    if (!player || !player.alive || G.view !== 'pilot') setJetSound(false);
+    separate(); updateProjs(dt); updateVisibility(dt); updateFx(dt);
+    if (G.mode === 'train') updateTraining(dt); else updateBattle(dt);
+    let n = 0; if (player && player.alive) for (const e of ents) if (e.alive && e.team !== 'A' && e.kind === 'mech' && Math.hypot(e.x - player.x, e.y - player.y) < 260) n++;
+    G.inten += (clamp(n / 4, 0, 1) - G.inten) * Math.min(1, dt * 1.5);
+  }
+  if (G.view === 'pilot') updateCamera(dt); else updateMapCamera(dt);
+}
