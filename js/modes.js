@@ -22,16 +22,12 @@ function cycleTarget(d) {
   const i = v.indexOf(G.lock); G.lock = v[(i + d + v.length) % v.length]; G.track = true; SFX.lock();
 }
 function fireGroup(p, g, tgt, ax, ay) {
-  let n = 0, empty = false;
-  const tap = PA('missiles') || pressed.e || pressed.l || pressed.lmb || pressed.rmb || PA('cannon') || PA('mg');
-  if (g === 2 && p.kind === 'mech' && p.msl < 0.5) { if (tap) { msg('SIN MISILES', '#ff6a3a', 1); SFX.deny(); } return; }
+  let n = 0;
   for (const w of p.weapons) {
     if (w.g !== g || w.cd > 0 || !mountOk(p, w)) continue;
-    if (w.ammo === 0) { empty = true; continue; }
     if (tgt && w.def.type !== 'bomb' && Math.hypot(tgt.x - p.x, tgt.y - p.y) > w.def.range * PXM) continue;
     fireWeapon(p, w, w.def.type === 'bomb' ? null : tgt, ax, ay, 0); n++;
   }
-  if (!n && empty && tap) { msg('SIN MUNICION', '#ff6a3a', 1); SFX.deny(); }
   if (n) lesson('g' + (g + 1));
 }
 function updatePlayer(dt) {
@@ -237,7 +233,7 @@ function setupEnemy() {
   } else {
     const d = DIFFS[G.diffI];
     G.enemySkill = d.skill; G.enemyDmg = d.dmg; G.enemyRoster = ENEMY_ROSTER[G.diffI]; G.enemyN = 5; G.enemyTickets = 10;
-    G.support = [{ tank: 1, heli: 0, turret: 0, inf: 1, plane: 0 }, { tank: 1, heli: 1, turret: 1, inf: 2, plane: 0 }, { tank: 2, heli: 1, turret: 2, inf: 2, plane: 1 }][G.diffI];
+    G.support = [{ tank: 1, heli: 0, turret: 0, inf: 1, plane: 0 }, { tank: 1, heli: 1, turret: 1, inf: 1, plane: 0 }, { tank: 2, heli: 1, turret: 2, inf: 2, plane: 1 }][G.diffI];
   }
   // apoyo aliado en batalla: un tanque, dos escuadras de infantería y un helicóptero
   G.supportA = { tank: 1, heli: 1, turret: 0, inf: 2, plane: 0 };
@@ -325,7 +321,7 @@ function updateBattle(dt) {
     G.respawns.splice(i, 1);
     const e = spawnUnit(r.team, r.spec, rint(0, 4), 5);
     if (r.spec.isPlayer) { msg(VEH[r.spec.chId] ? 'NUEVO ' + VEH[r.spec.chId].name + ' DESPLEGADO' : 'NUEVO MECH DESPLEGADO', '#7dff3a', 2); G.view = 'pilot'; }
-    if (G.mode === 'strat' && r.team === 'A') { e.isPlayer = false; makeAI(e, { slot: r.spec.slot }); e.ai.cmd = { type: 'hold', x: e.x, y: e.y - 30 }; }
+    if (G.mode === 'strat' && r.team === 'A') { e.isPlayer = false; makeAI(e, { slot: r.spec.slot }); e.ai.cmd = { type: 'hold', x: e.x, y: e.y - 30 }; rejoinGroup(e); }
   }
   // sin refuerzos y sin unidades de línea (el apoyo no cuenta)
   for (const t of ['A', 'B']) {

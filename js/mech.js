@@ -9,7 +9,6 @@ const G = {
   diffI: 1, mapI: 0, timeI: 0, objI: 0, score: 0, kills: 0, menuSel: 0,
 };
 let ents = [], projs = [], beams = [], parts = [], flashes = [], popups = [], wrecks = [], pods = [], pickups = [];
-const MSL_BASE = 8;   // andanadas de misiles por mech
 let player = null;
 let EID = 0;
 
@@ -24,7 +23,7 @@ function makeMech(chId, cfg, team, x, y, o = {}) {
     armor: {}, maxArmor: {}, heat: 0, dissip: st.dissip, shutdown: 0, alive: true,
     weapons: [], jump: ch.jump, fuel: 1, jet: false, air: false, landT: 9, phase: 0, flash: 0, step: 0,
     name: o.name || ch.name, isPlayer: false, ai: null, value: ch.tons * 10, sid: o.sid, seenT: -9, intelT: -9, lastHitT: -9,
-    inWater: false, inTrees: false, skill: o.skill != null ? o.skill : 0.55, maxRange: st.maxRange * PXM, msl: MSL_BASE, mslMax: MSL_BASE, coolT: 0,
+    inWater: false, inTrees: false, skill: o.skill != null ? o.skill : 0.55, maxRange: st.maxRange * PXM, coolT: 0,
   };
   for (const k in ch.armor) e.armor[k] = e.maxArmor[k] = Math.round(ch.armor[k] * ARMOR_MUL);
   e.ta = e.h;
@@ -37,7 +36,7 @@ function makeVehicle(kind, team, x, y, o = {}) {
   const e = { kind, id: ++EID, team, x, y, z: v.z, vz: 0, vx: 0, vy: 0, r: v.r, h, ta: h, spd: kind === 'plane' ? v.minSpd : 0, maxSpd: v.maxSpd, minSpd: v.minSpd || 0, turn: v.turn, torso: v.torso,
     hp: v.hp, maxHp: v.hp, heat: 0, dissip: 99, shutdown: 0, alive: true, weapons: [], jump: 0, fuel: 0, jet: false, air: !!v.fly, fly: !!v.fly, landT: 9, phase: rand(0, 6), flash: 0,
     name: o.name || v.name, isPlayer: false, ai: null, value: v.value, sid: o.sid, seenT: -9, intelT: -9, lastHitT: -9, skill: o.skill != null ? o.skill : 0.45, orbit: pick([-1, 1]), thr: 0.6 };
-  for (const [k, g] of v.weapons) { const d = WEAPONS[k]; e.weapons.push({ key: k, def: d, mount: 'T', g, cd: rand(0.3, 1.2), ammo: d.ammo != null ? d.ammo : null, ammoMax: d.ammo != null ? d.ammo : null }); }
+  for (const [k, g] of v.weapons) { const d = WEAPONS[k]; e.weapons.push({ key: k, def: d, mount: 'T', g, cd: rand(0.3, 1.2) }); }
   e.maxRange = Math.max(...e.weapons.map(w => w.def.range)) * PXM;
   return e;
 }
@@ -196,7 +195,6 @@ function updateHeat(e, dt) {
 function fireWeapon(e, w, tgt, ax, ay, spread = 0) {
   const d = w.def, m = muzzle(e, w), rng = d.range * PXM, alt = e.fly ? 12 : e.z + 7;
   const tx = tgt ? tgt.x : ax, ty = tgt ? tgt.y : ay;
-  if (w.ammo != null) w.ammo = Math.max(0, w.ammo - 1);
   if (d.type === 'bomb') {
     // cae desde el avión conservando parte de su velocidad
     w.cd = d.cd; projs.push({ type: 'bomb', x: e.x, y: e.y, vx: e.vx * 0.75, vy: e.vy * 0.75, fall: 0.55, life: 9, dmg: d.dmg, splash: d.splash, team: e.team, owner: e, alt: 30 });
@@ -224,7 +222,6 @@ function fireWeapon(e, w, tgt, ax, ay, spread = 0) {
     projs.push({ type: d.type, x: m.x, y: m.y, vx: c * sp, vy: s * sp, life: rng / sp, dmg: d.dmg, team: e.team, owner: e, alt, col: d.color, glow: d.glow, size: d.size || 1, splash: d.splash || 0 });
     if (d.type === 'bolt') SFX.ppc(v); else { SFX.ac(v); if (e.kind === 'mech' && !e.air) { e.vx -= c * d.size * 9; e.vy -= s * d.size * 9; } parts.push({ x: e.x, y: e.y, vx: -s * rand(25, 45), vy: c * rand(25, 45), life: 0.6, max: 0.6, c: '#c8a040', sz: 2, drag: 5 }); for (let i = 0; i < 4; i++) parts.push({ x: m.x, y: m.y, vx: c * rand(20, 60) + rand(-15, 15), vy: s * rand(20, 60) + rand(-15, 15), life: 0.4, max: 0.4, c: '#8a8a80', sz: 2, drag: 3, fade: true, smoke: true }); }
   } else if (d.type === 'missile') {
-    if (e.msl != null && e.kind === 'mech') e.msl = Math.max(0, e.msl - 0.5);
     const sp = d.speed * PSPD, dl = Math.hypot(tx - m.x, ty - m.y);
     for (let i = 0; i < d.count; i++) {
       const aa = a + (d.guided ? rand(-0.55, 0.55) : rand(-0.09, 0.09));
@@ -356,7 +353,7 @@ function kill(e, attacker) {
   if (attacker && attacker.isPlayer) G.hitMark = 0.35;
   // recompensas en el campo
   const dropP = e.kind === 'mech' ? 0.75 : e.kind === 'truck' ? 0 : e.kind === 'inf' ? 0.2 : 0.35;
-  if (e.team !== 'A' && Math.random() < dropP) { const r = Math.random(); pickups.push({ type: r < 0.45 ? 'rep' : r < 0.8 ? 'ammo' : 'cool', x: e.x, y: e.y, t: 0, ttl: 25 }); }
+  if (e.team !== 'A' && Math.random() < dropP) { const r = Math.random(); pickups.push({ type: r < 0.6 ? 'rep' : 'cool', x: e.x, y: e.y, t: 0, ttl: 25 }); }
   if (typeof onKill === 'function') onKill(e, attacker);
 }
 
@@ -372,7 +369,7 @@ function explodeFx(x, y, r) {
 }
 function decalScorch(x, y, r) { const d = world.dctx; d.globalAlpha = 0.55; d.drawImage(SCORCH, x - r, y - r, r * 2, r * 2); d.globalAlpha = 1; }
 // cajas: reparación, misiles y refrigerante (sólo las recoge el jugador)
-const PICK_INFO = { rep: ['REPARACION', '#7dff3a'], ammo: ['MISILES +3', '#ff9a2a'], cool: ['REFRIGERANTE', '#7fe6ff'] };
+const PICK_INFO = { rep: ['REPARACION', '#7dff3a'], cool: ['REFRIGERANTE', '#7fe6ff'] };
 function updatePickups(dt) {
   for (const p of pickups) {
     p.t += dt; p.ttl -= dt; if (p.ttl <= 0) { p.dead = true; continue; }
@@ -380,7 +377,6 @@ function updatePickups(dt) {
     p.dead = true; SFX.ok(); popup(p.x, p.y - 10, PICK_INFO[p.type][0], PICK_INFO[p.type][1]);
     const mech = pl.kind === 'mech';
     if (p.type === 'rep') { if (mech) { for (const s of SECTIONS) if (pl.armor[s] > 0 || s === 'CT' || s === 'LEGS') pl.armor[s] = Math.min(pl.maxArmor[s], pl.armor[s] + pl.maxArmor[s] * 0.3); } else pl.hp = Math.min(pl.maxHp, pl.hp + pl.maxHp * 0.3); }
-    else if (p.type === 'ammo') { if (mech) pl.msl = Math.min(pl.mslMax, pl.msl + 3); for (const w of pl.weapons) if (w.ammoMax) w.ammo = Math.min(w.ammoMax, w.ammo + Math.ceil(w.ammoMax / 2)); }
     else { pl.heat = 0; pl.coolT = 8; for (const w of pl.weapons) w.cd = 0; }
   }
   pickups = pickups.filter(p => !p.dead);

@@ -115,9 +115,8 @@ function drawPickup(p) {
   ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(x - 4, y + 5, 9, 2);
   ctx.fillStyle = '#000'; ctx.fillRect(x - 5, y - 5, 11, 11); ctx.fillStyle = '#3a3a30'; ctx.fillRect(x - 4, y - 4, 9, 9); ctx.fillStyle = c;
   if (p.type === 'rep') { ctx.fillRect(x - 1, y - 3, 3, 7); ctx.fillRect(x - 3, y - 1, 7, 3); }
-  else if (p.type === 'ammo') { ctx.fillRect(x - 3, y - 3, 2, 6); ctx.fillRect(x + 1, y - 3, 2, 6); ctx.fillStyle = '#fff'; ctx.fillRect(x - 3, y - 3, 2, 1); ctx.fillRect(x + 1, y - 3, 2, 1); }
   else { ctx.fillRect(x, y - 3, 1, 7); ctx.fillRect(x - 3, y, 7, 1); ctx.fillRect(x - 2, y - 2, 1, 1); ctx.fillRect(x + 2, y - 2, 1, 1); ctx.fillRect(x - 2, y + 2, 1, 1); ctx.fillRect(x + 2, y + 2, 1, 1); }
-  LIT.push({ x: p.x, y: p.y, r: 22, i: 0.5, c: p.type === 'rep' ? 'g' : p.type === 'ammo' ? 'o' : 'b', ci: 0.2 });
+  LIT.push({ x: p.x, y: p.y, r: 22, i: 0.5, c: p.type === 'rep' ? 'g' : 'b', ci: 0.2 });
 }
 function drawMinimap(x, y) {
   const mw = 72, k = mw / world.w, mh = Math.round(world.h * k);
@@ -347,7 +346,6 @@ function drawDoll(x, y) {
   text('ALT ' + Math.round(p.z) + 'M', x + 4, y + 71, p.z > 0.5 ? '#7fe6ff' : '#4a6a7a');
   text(Math.round(p.spd / SPD * 4.5) + ' KPH', x + 4, y + 80, '#a8c0a8');
   if (p.inWater) text('AGUA', x + 54, y + 80, '#7ab0d8', 1, 'right');
-  const ms = Math.floor(p.msl); text('MISILES ' + ms + '/' + p.mslMax, x + 4, y + 89, ms > 0 ? '#ff9a2a' : ((G.t * 3 | 0) % 2 ? '#ff3a3a' : '#5a2a1a'));
   if (p.coolT > 0) text('FRIO', x + 54, y + 63, '#7fe6ff', 1, 'right');
 }
 // estado de un vehículo pilotado (en lugar del esquema de daños del mech)
@@ -366,8 +364,6 @@ function drawVehStatus(x, y) {
   else if (p.kind === 'tank' && p.spd < -1) text('MARCHA ATRAS', x + 4, y + 65, '#ffd23a');
   else if (p.inTrees && p.kind === 'inf') text('A CUBIERTO', x + 4, y + 65, '#7dff3a');
   if (p.kind === 'plane') { text('MOTOR', x + 4, y + 73, '#7fe6ff'); bar(x + 28, y + 74, 26, 3, p.thr, p.thr > 0.8 ? '#ffd040' : '#7fe6ff', '#0a2030'); }
-  const SH = { atr: 'COHETES', hmsl: 'MISILES', bomb: 'BOMBAS', pmsl: 'MISILES' };
-  let yy = y + 82; for (const w of p.weapons) if (w.ammoMax) { text(SH[w.key] || w.def.name.slice(0, 8), x + 4, yy, w.ammo ? '#ff9a2a' : '#ff3a3a'); text('' + w.ammo, x + 54, yy, '#fff', 1, 'right'); yy += 8; }
 }
 function drawWeapons(x, y) {
   const p = player, ws = [...p.weapons].sort((a, b) => a.g - b.g);
@@ -376,9 +372,8 @@ function drawWeapons(x, y) {
     const yy = y + 3 + i * 8, ok = mountOk(p, w), rd = w.cd <= 0, far = G.hover && Math.hypot(G.hover.x - p.x, G.hover.y - p.y) > w.def.range * PXM && !(G.track && G.lock !== G.hover);
     const tgt = (G.track && G.lock) || G.hover, tooFar = tgt && Math.hypot(tgt.x - p.x, tgt.y - p.y) > w.def.range * PXM;
     const c = !ok ? '#4a2a2a' : tooFar ? '#8a6a3a' : rd ? '#7dff3a' : '#5a8a5a';
-    text('G' + (w.g + 1), x + 3, yy, ['#7dff3a', '#ffd23a', '#ff9a2a'][w.g]); text(w.def.name + (w.ammoMax ? ' ' + w.ammo : ''), x + 15, yy, w.ammo === 0 ? '#4a2a2a' : c);
+    text('G' + (w.g + 1), x + 3, yy, ['#7dff3a', '#ffd23a', '#ff9a2a'][w.g]); text(w.def.name, x + 15, yy, c);
     if (!ok) text('DESTRUIDA', x + 129, yy, '#ff3a3a', 1, 'right');
-    else if (w.ammo === 0) text('VACIO', x + 129, yy, '#ff3a3a', 1, 'right');
     else if (tooFar) text('LEJOS', x + 129, yy, '#c08a3a', 1, 'right');
     else bar(x + 92, yy + 1, 36, 3, 1 - Math.max(0, w.cd) / w.def.cd, rd ? '#7dff3a' : '#3a6a3a', '#102010');
   });
@@ -429,8 +424,19 @@ function drawSidePanel(x, y) {
     L.forEach((l, i) => text((l.done ? '* ' : '- ') + l.n, x + 3, y + 11 + i * 7, l.done ? '#3aff6a' : '#a8c0a8'));
     return;
   }
-  const allyNames = G.mode === 'strat' ? STRAT_ROSTER.map((_, i) => i + 1) : null;
-  box(x, y, 136, 12 + (G.mode === 'strat' ? STRAT_N : 4) * 7 + 2);
+  if (G.mode === 'strat') {
+    // ejército: una fila por grupo
+    const R = stratGroupRows(); box(x, y, 136, 12 + R.length * 7 + 2);
+    text('EJERCITO · ENTER: MAPA', x + 3, y + 3, '#7fe6ff');
+    R.forEach((r, i) => {
+      const yy = y + 11 + i * 7, mine = r.list.includes(player);
+      text(r.gi + ' ' + r.n.slice(0, 10), x + 3, yy, mine ? '#7dff3a' : GROUP_COL[r.gi - 1]); text(r.list.length + '/' + r.total, x + 56, yy, '#a8c0a8');
+      if (r.list.length) { bar(x + 74, yy + 1, 18, 3, r.list.reduce((s, u) => s + hpFrac(u), 0) / r.list.length, '#7dff3a', '#200'); text(groupStatus(r.list), x + 133, yy, '#8ac8ff', 1, 'right'); }
+    });
+    return;
+  }
+  const allyNames = null;
+  box(x, y, 136, 12 + 4 * 7 + 2);
   if (G.mode === 'battle') { const names = { follow: 'SEGUIDME', attack: 'ATACAD MI BLANCO', objective: G.objId === 'escolta' ? 'PROTEGED CONVOY' : 'AL OBJETIVO', free: 'LIBRE ACCION' }; text('ESCUADRA: ' + names[G.squadOrder], x + 3, y + 3, '#7fe6ff'); }
   else text('COMPAÑIA · ENTER: MAPA', x + 3, y + 3, '#7fe6ff');
   const rows = G.mode === 'strat' ? allyNames.map(sid => ({ sid, u: ents.find(e => e.alive && e.team === 'A' && e.sid === sid) })) : [2, 3, 4, 5].map(n => ({ name: 'LANZA-' + n, u: ents.find(e => e.alive && e.team === 'A' && e.name === 'LANZA-' + n) }));

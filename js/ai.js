@@ -77,9 +77,19 @@ function aiThink(e) {
   const def = () => defaultGoal(e);
   if (G.mode === 'strat' && e.team === 'A' && ai.cmd) {
     const c = ai.cmd;
-    if (c.type === 'move') {
-      const p = c.path[c.i]; if (Math.hypot(p.x - e.x, p.y - e.y) < 14 + e.r) { c.i++; if (c.i >= c.path.length) { ai.cmd = { type: 'hold', x: p.x, y: p.y }; } }
+    if (c.type === 'move' || c.type === 'amove') {
+      // los aviones no pueden detenerse en el punto: basta con pasar cerca
+      const p = c.path[c.i], near = e.kind === 'plane' ? 90 : 14 + e.r;
+      if (Math.hypot(p.x - e.x, p.y - e.y) < near) { c.i++; if (c.i >= c.path.length) { ai.cmd = c.type === 'amove' ? { type: 'defend', x: c.fx, y: c.fy, ox: c.ox, oy: c.oy, r: 100 } : { type: 'hold', x: p.x, y: p.y }; } }
       if (ai.cmd.type === 'move') { const q = c.path[c.i]; ai.goal = { x: q.x, y: q.y, r: 6 }; ai.engage = false; ai.status = 'AVANZANDO'; return; }
+      // atacar zona: avanza y combate todo lo que encuentra por el camino
+      if (ai.cmd.type === 'amove') { const q = c.path[c.i]; ai.goal = { x: q.x, y: q.y, r: 8 }; ai.engage = true; ai.status = ai.target && G.t - ai.seenT < VIS_GRACE ? 'COMBATE' : 'AL ATAQUE'; return; }
+    }
+    if (ai.cmd.type === 'defend') {
+      // defender zona: cada unidad en su puesto; sale a combatir dentro del radio y vuelve
+      const d = ai.cmd; ai.goal = { x: d.x + (d.ox || 0) * 0.8, y: d.y + (d.oy || 0) * 0.8, r: 10 }; ai.leash = { x: d.x, y: d.y, r: d.r };
+      ai.engage = !!(ai.target && Math.hypot(ai.target.x - d.x, ai.target.y - d.y) < d.r * 1.6);
+      ai.status = ai.target && G.t - ai.seenT < VIS_GRACE ? 'COMBATE' : 'DEFENDIENDO'; return;
     }
     if (ai.cmd.type === 'hold') { ai.goal = { x: ai.cmd.x, y: ai.cmd.y, r: 16 }; ai.engage = false; ai.status = ai.target && G.t - ai.seenT < VIS_GRACE ? 'COMBATE' : 'MANTENIENDO'; return; }
     if (ai.cmd.type === 'attack') {
@@ -155,6 +165,8 @@ function updateAI(e, dt) {
     const d = Math.hypot(ai.goal.x - e.x, ai.goal.y - e.y);
     if (d > ai.goal.r) { want = steerTo(e, ai.goal.x, ai.goal.y); if (ai.status === 'SIGUIENDO') mag = clamp(d / 30, 0.3, 1); }
   }
+  // el grupo marcha a la velocidad de su unidad más lenta
+  if (ai.cmd && ai.cmd.cap && want != null && !(vis && ai.engage)) mag = Math.min(mag, ai.cmd.cap / e.maxSpd);
   // atasco: salto o paso lateral
   ai.chkT -= dt;
   if (ai.chkT <= 0) { ai.chkT = 1; const moved = Math.hypot(e.x - ai.lx, e.y - ai.ly); ai.lx = e.x; ai.ly = e.y; if (want != null && mag > 0.4 && moved < 5 && !e.air) { ai.stuckT++; if (ai.stuckT >= 2) { ai.stuckT = 0; if (e.jump > 0 && e.fuel > 0.6) ai.jumpT = 1.1; else { ai.sideT = 0.9; ai.side = want + pick([-1.6, 1.6]); } ai.path = null; } } else ai.stuckT = 0; }
@@ -185,8 +197,6 @@ function aiFire(e, tgt, ax, ay, d) {
   for (const w of e.weapons) {
     if (w.cd > 0 || !mountOk(e, w)) continue;
     if (d > w.def.range * PXM) continue;
-    if (w.def.type === 'missile' && e.kind === 'mech' && e.msl < 0.5) continue;
-    if (w.ammo === 0) continue;
     if (w.def.type === 'bomb' && tgt.fly) continue;
     if (friend && !(w.def.type === 'missile' && w.def.guided)) continue;
     if (e.kind === 'mech' && (e.heat > 88 || (e.heat > 70 && w.def.heat > 2))) continue;
@@ -203,10 +213,11 @@ function updateHeli(e, dt) {
   if (vis && ai.engage && !leashed) { const a = Math.atan2(e.y - tgt.y, e.x - tgt.x) + e.orbit * 0.6; gx = tgt.x + Math.cos(a) * 85; gy = tgt.y + Math.sin(a) * 85; }
   else if (ai.goal) { gx = ai.goal.x; gy = ai.goal.y; }
   let tvx = 0, tvy = 0;
-  if (gx != null) { const dx = gx - e.x, dy = gy - e.y, d = Math.hypot(dx, dy); if (d > 8) { const k = Math.min(1, d / 60); tvx = dx / d * e.maxSpd * k; tvy = dy / d * e.maxSpd * k; } }
+  const vmax = ai.cmd && ai.cmd.cap && !(vis && ai.engage) ? Math.min(e.maxSpd, ai.cmd.cap) : e.maxSpd;
+  if (gx != null) { const dx = gx - e.x, dy = gy - e.y, d = Math.hypot(dx, dy); if (d > 8) { const k = Math.min(1, d / 60); tvx = dx / d * vmax * k; tvy = dy / d * vmax * k; } }
   flyHeli(e, dt, tvx, tvy, vis ? Math.atan2(tgt.y - e.y, tgt.x - e.x) : null);
   if (vis) { const d = Math.hypot(tgt.x - e.x, tgt.y - e.y); e.ta = Math.atan2(tgt.y - e.y, tgt.x - e.x); aiFire(e, tgt, tgt.x, tgt.y, d); } else e.ta = e.h;
-  if (!['AVANZANDO', 'MANTENIENDO', 'ATACANDO', 'SIGUIENDO'].includes(ai.status) || vis) ai.status = vis ? 'COMBATE' : 'PATRULLA';
+  if (!['AVANZANDO', 'MANTENIENDO', 'ATACANDO', 'SIGUIENDO', 'AL ATAQUE', 'DEFENDIENDO'].includes(ai.status) || vis) ai.status = vis ? 'COMBATE' : 'PATRULLA';
 }
 // ---------- aviones: pasadas de ataque y círculos de espera ----------
 function updatePlane(e, dt) {
@@ -223,7 +234,7 @@ function updatePlane(e, dt) {
   if (ai.passT > 0) { ai.passT -= dt; want = e.h; thr = 1; }
   flyPlane(e, dt, want, thr);
   if (vis) { const dd = Math.hypot(tgt.x - e.x, tgt.y - e.y); aiFire(e, tgt, tgt.x + (tgt.vx || 0) * dd / 400, tgt.y + (tgt.vy || 0) * dd / 400, dd); }
-  if (!['AVANZANDO', 'MANTENIENDO', 'ATACANDO', 'SIGUIENDO'].includes(ai.status) || vis) ai.status = vis ? 'COMBATE' : 'PATRULLA';
+  if (!['AVANZANDO', 'MANTENIENDO', 'ATACANDO', 'SIGUIENDO', 'AL ATAQUE', 'DEFENDIENDO'].includes(ai.status) || vis) ai.status = vis ? 'COMBATE' : 'PATRULLA';
 }
 
 // ---------- vehículos sin piloto ----------

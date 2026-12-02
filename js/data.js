@@ -33,12 +33,12 @@ const WEAPONS = {
   tlaser: { name: 'LÁSER', slot: null, tons: 0, heat: 0, cd: 1.6, dmg: 3, range: 180, type: 'beam', color: '#30ff60', glow: 'g', width: 1 },
   // infantería, blindados y aviación (pilotables)
   rifle: { name: 'FUSILES', slot: null, tons: 0, heat: 0, cd: 0.16, dmg: 0.45, range: 150, type: 'shell', speed: 300, color: '#fff0b0', glow: 'y', size: 1, spread: 0.07, snd: 'mg' },
-  atr: { name: 'LANZACOHETES', slot: null, tons: 0, heat: 0, cd: 4, dmg: 8, count: 1, range: 190, type: 'missile', speed: 150, guided: false, splash: 5, ammo: 8 },
-  tcn: { name: 'CAÑÓN', slot: null, tons: 0, heat: 0, cd: 2.2, dmg: 9, range: 300, type: 'shell', speed: 250, color: '#ffaa40', glow: 'o', size: 2, splash: 6, snd: 'ac' },
-  hmsl: { name: 'MISILES GUIADOS', slot: null, tons: 0, heat: 0, cd: 4, dmg: 3, count: 4, range: 260, type: 'missile', speed: 150, guided: true, splash: 6, ammo: 8 },
+  atr: { name: 'LANZACOHETES', slot: null, tons: 0, heat: 0, cd: 4, dmg: 8, count: 1, range: 190, type: 'missile', speed: 150, guided: false, splash: 5 },
+  tcn: { name: 'CAÑÓN', slot: null, tons: 0, heat: 0, cd: 2.2, dmg: 7, range: 300, type: 'shell', speed: 250, color: '#ffaa40', glow: 'o', size: 2, splash: 6, snd: 'ac' },
+  hmsl: { name: 'MISILES GUIADOS', slot: null, tons: 0, heat: 0, cd: 4, dmg: 3, count: 4, range: 260, type: 'missile', speed: 150, guided: true, splash: 6 },
   pgun: { name: 'CAÑONES', slot: null, tons: 0, heat: 0, cd: 0.08, dmg: 0.9, range: 190, type: 'shell', speed: 420, color: '#ffe080', glow: 'y', size: 1, spread: 0.03, snd: 'mg' },
-  bomb: { name: 'BOMBAS', slot: null, tons: 0, heat: 0, cd: 1.2, dmg: 16, range: 110, type: 'bomb', splash: 16, ammo: 6 },
-  pmsl: { name: 'MISILES AIRE', slot: null, tons: 0, heat: 0, cd: 3, dmg: 4, count: 2, range: 300, type: 'missile', speed: 190, guided: true, splash: 6, ammo: 6 },
+  bomb: { name: 'BOMBAS', slot: null, tons: 0, heat: 0, cd: 2.4, dmg: 16, range: 110, type: 'bomb', splash: 16 },
+  pmsl: { name: 'MISILES AIRE', slot: null, tons: 0, heat: 0, cd: 3, dmg: 4, count: 2, range: 300, type: 'missile', speed: 190, guided: true, splash: 6 },
 };
 // vehículos y unidades sin chasis de mech: [arma, grupo] (G1 clic izq, G2 clic der, G3 espacio)
 const VEH = {
@@ -88,7 +88,7 @@ CHASSIS.forEach((ch, k) => {
   WEAPONS['cn_' + id] = { name: 'CAÑÓN', slot: null, tons: 0, heat: [3, 4, 5, 6][k], cd: [1.4, 1.6, 1.8, 2][k], dmg: [6, 9, 12, 16][k], range: [260, 300, 340, 380][k],
     type: 'shell', speed: 250, color: '#ffaa40', glow: 'o', size: [1.5, 2, 2.5, 3][k], splash: [0, 0, 6, 8][k], snd: 'ac', look: [0.85 + 0.1 * k, 1.6 + 0.4 * k, 'a'] };
   for (const [s, n] of [['l', 'IZQ'], ['r', 'DER']])
-    WEAPONS['rk' + s + '_' + id] = { name: 'MISILES ' + n, slot: null, tons: 0, heat: [2, 2.5, 3, 3.5][k], cd: [3.5, 4, 4.5, 5][k], dmg: [2.4, 2.7, 3, 3.3][k], count: [2, 3, 4, 5][k],
+    WEAPONS['rk' + s + '_' + id] = { name: 'MISILES ' + n, slot: null, tons: 0, heat: [2, 2.5, 3, 3.5][k], cd: [5, 5.5, 6, 6.5][k], dmg: [2.4, 2.7, 3, 3.3][k], count: [2, 3, 4, 5][k],
       range: [200, 230, 260, 290][k], type: 'missile', speed: 150, guided: true, splash: 6, look: [0, 0, 'm'] };
   ch.loadout = { LA: 'mg_' + id, RA: 'cn_' + id, LT: 'rkl_' + id, RT: 'rkr_' + id };
 });
@@ -137,7 +137,7 @@ const MODES = [
   { id: 'camp', name: 'CAMPAÑA', d: 'SECTORES CADA VEZ MAS DUROS · MEJORA TU MECH ENTRE MISIONES' },
   { id: 'train', name: 'ENTRENAMIENTO', d: 'PRACTICA LIBRE: DIANAS, LECCIONES Y SIN MUERTE' },
   { id: 'battle', name: 'BATALLA 5 VS 5', d: 'TU ESCUADRA CONTRA OTRA: ASALTO, DEFENSA, CONQUISTA O ESCOLTA' },
-  { id: 'strat', name: 'ESTRATEGIA', d: 'DIRIGE MECHS, TANQUES, AVIONES E INFANTERIA Y PILOTA CUALQUIERA' },
+  { id: 'strat', name: 'ESTRATEGIA', d: 'MANDA UN EJERCITO POR GRUPOS: ATACA, DEFIENDE Y PILOTA CUALQUIER UNIDAD' },
 ];
 const TEAMCOL = {
   A: { acc: '#3a8ae0', lt: '#8ac8ff', glass: '#50ffd8', name: 'AZUL' },

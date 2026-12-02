@@ -15,7 +15,7 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 | **[1] CAMPAÑA** | Sectores encadenados, cada vez más duros, con armería entre misiones y top 10 de récords. |
 | **[2] ENTRENAMIENTO** | Práctica libre: dianas fijas y móviles, un tanque, lecciones y sin muerte. |
 | **[3] BATALLA 5 VS 5** | Tu escuadra contra otra: asalto, defensa, conquista o escolta de convoy. |
-| **[4] ESTRATEGIA** | Diriges una compañía de 8 unidades (mechs, tanque, helicóptero, avión e infantería) desde el mapa táctico y puedes pilotar cualquiera. |
+| **[4] ESTRATEGIA** | Mandas un ejército de 16 unidades en grupos: los mueves por el mapa, les ordenas atacar o defender en conjunto y puedes pilotar cualquiera. |
 
 ## Controles
 
@@ -48,15 +48,15 @@ En el hangar, la fila CHASIS recorre los cuatro mechs y después los vehículos:
 
 | Unidad | Blindaje | Armas (G1 · G2 · G3) | Cómo se pilota |
 |--------|----------|----------------------|----------------|
-| INFANTERÍA | 40 (escuadra de 4) | fusiles · lanzacohetes (8) | WASD mueve, el ratón apunta. Lenta, pero en el bosque no se ve a más de 150 m. Pierde soldados según recibe daño |
+| INFANTERÍA | 40 (escuadra de 4) | fusiles · lanzacohetes | WASD mueve, el ratón apunta. Lenta, pero en el bosque no se ve a más de 150 m. Pierde soldados según recibe daño |
 | TANQUE | 95 | ametralladora · cañón pesado | WASD: el casco gira y avanza hacia allí; si pides la dirección contraria, va marcha atrás. La torreta gira 360° hacia el ratón |
-| HELICÓPTERO | 70 | ametralladora · cohetes · misiles guiados (8) | Vuela a 22 m, por encima de los edificios. WASD lo desplaza en cualquier dirección y el morro sigue al ratón |
-| AVIÓN | 55 | cañones · bombas (6) · misiles aire (6) | Vuela a 40 m y nunca se para: gira hacia donde está el ratón respecto al centro de la pantalla. W acelera, S frena, Shift postcombustión. Los cañones disparan hacia delante; las bombas caen delante del avión con daño en área. En el borde del mapa da media vuelta |
+| HELICÓPTERO | 70 | ametralladora · cohetes · misiles guiados | Vuela a 22 m, por encima de los edificios. WASD lo desplaza en cualquier dirección y el morro sigue al ratón |
+| AVIÓN | 55 | cañones · bombas · misiles aire | Vuela a 40 m y nunca se para: gira hacia donde está el ratón respecto al centro de la pantalla. W acelera, S frena, Shift postcombustión. Los cañones disparan hacia delante; las bombas caen delante del avión con daño en área. En el borde del mapa da media vuelta |
 
 - Sólo la infantería, los tanques y los mechs capturan puntos; helicópteros y aviones no.
 - Las bombas y las explosiones no dañan a lo que vuela; las balas, los cohetes y los misiles sí.
-- Los vehículos no se calientan. Sus armas limitadas muestran la munición en el panel y se recargan con las cajas de **misiles**.
-- La armería también mejora los vehículos: blindaje, cadencia de G1, daño de G2, misiles por andanada, munición y velocidad.
+- Los vehículos no se calientan. La munición es ilimitada para todos: sólo cuenta la recarga de cada arma.
+- La armería también mejora los vehículos: blindaje, cadencia de G1, daño de G2, misiles por andanada y velocidad.
 
 ## Sistemas (los del juego 3D)
 
@@ -65,10 +65,10 @@ En el hangar, la fila CHASIS recorre los cuatro mechs y después los vehículos:
 
 | Chasis | Ametralladora (cada 0,1 s) | Cañón | Misiles (por lanzador) |
 |--------|----------------------------|-------|------------------------|
-| HALCÓN | 0,8 · 150 m | 6 · 260 m · 1,4 s | 2 × 2,4 · 200 m · 3,5 s |
-| CENTINELA | 1 · 170 m | 9 · 300 m · 1,6 s | 3 × 2,7 · 230 m · 4 s |
-| TITÁN | 1,25 · 190 m | 12 · 340 m · 1,8 s (explosivo) | 4 × 3 · 260 m · 4,5 s |
-| GOLIAT | 1,5 · 210 m | 16 · 380 m · 2 s (explosivo) | 5 × 3,3 · 290 m · 5 s |
+| HALCÓN | 0,8 · 150 m | 6 · 260 m · 1,4 s | 2 × 2,4 · 200 m · 5 s |
+| CENTINELA | 1 · 170 m | 9 · 300 m · 1,6 s | 3 × 2,7 · 230 m · 5,5 s |
+| TITÁN | 1,25 · 190 m | 12 · 340 m · 1,8 s (explosivo) | 4 × 3 · 260 m · 6 s |
+| GOLIAT | 1,5 · 210 m | 16 · 380 m · 2 s (explosivo) | 5 × 3,3 · 290 m · 6,5 s |
 
   Los misiles persiguen al blanco fijado o bajo la mira (sin blanco van al punto apuntado), vuelan por encima de los edificios y explotan con daño en área. La ametralladora apenas calienta; el cañón y los cohetes sí.
 - **Daño por secciones:**
@@ -108,7 +108,6 @@ Cada misión (batalla, estrategia o campaña) da **créditos**: por cada derribo
 | Ametralladora rápida | +12 % de cadencia | 3 |
 | Cañón de alto calibre | +15 % de daño | 3 |
 | Lanzadores ampliados | +1 misil por lanzador | 2 |
-| Cargadores de misiles | +3 andanadas | 3 |
 | Disipadores | +1,2 de disipación | 3 |
 | Servomotores | +6 % de velocidad | 3 |
 | Propulsores | +25 % de combustible de salto | 2 |
@@ -117,8 +116,8 @@ Se aplican a lo que pilotes en todos los modos (en estrategia, a la unidad 1).
 
 ## En el campo
 
-- **Misiles limitados:** cada mech lleva 8 andanadas (más con la armería). El contador está en el panel de daños.
-- **Cajas:** los enemigos destruidos sueltan a veces una caja que dura 25 s: **reparación** (+30 % de blindaje en cada sección viva), **misiles** (+3 andanadas) o **refrigerante** (calor a cero y doble disipación 8 s). Sólo las recoge el jugador.
+- **Munición ilimitada:** ningún arma se agota; los misiles y las bombas sólo dependen de su tiempo de recarga.
+- **Cajas:** los enemigos destruidos sueltan a veces una caja que dura 25 s: **reparación** (+30 % de blindaje) o **refrigerante** (calor a cero, doble disipación 8 s y armas recargadas al instante). Sólo las recoge el jugador.
 - **Vehículos de apoyo:** el enemigo lleva tanques, **infantería**, **helicópteros** (rodean a su blanco), **aviones** (en difícil y en campaña; hacen pasadas de ataque) y **torretas** fijas junto a su base y los puntos que defienden. En batalla tu bando lleva un tanque, un helicóptero y dos escuadras de infantería. El apoyo que cae vuelve cada minuto y medio.
 - **Respuesta a los impactos:** retroceso del cañón, casquillos, marca en la retícula al acertar (roja al destruir) y humo y chispas en las secciones muy dañadas.
 - **Minimapa** del mapa entero en la esquina inferior derecha (B lo oculta), además del radar.
@@ -142,19 +141,30 @@ Desde el menú (O) o la pausa: volumen general y de música, intensidad del efec
 
 ## Estrategia
 
-Tu compañía: unidad 1 (lo que elijas en el hangar), CENTINELA, TITÁN, TANQUE, HELICÓPTERO, AVIÓN y dos escuadras de INFANTERÍA, contra 6 mechs enemigos y su apoyo. Todas obedecen las mismas órdenes: el helicóptero va en línea recta por encima de todo, el avión da vueltas sobre el punto de destino y la infantería avanza despacio.
+Mandas un **ejército de 16 unidades** organizado en grupos, contra 6 mechs enemigos, su ejército (tanques, infantería, helicópteros y, según la dificultad, aviones) y sus torretas.
 
+| Grupo | Unidades |
+|-------|----------|
+| 1 MECHS | tu unidad del hangar, CENTINELA, TITÁN, HALCÓN |
+| 2 BLINDADOS | 4 tanques |
+| 3 INFANTERÍA | 4 escuadras |
+| 4 AVIACIÓN | 2 helicópteros y 2 aviones |
 
-1. **Despliegue:** la simulación está parada. Arrastra las unidades dentro de la zona o selecciónalas y haz clic derecho. Enter (o el botón COMBATE) empieza.
-2. **Mapa táctico:**
-   - Selección: clic o caja (Mayús añade), 1-8 una unidad y 0 todas.
-   - Órdenes: clic derecho para mover en formación o atacar a un enemigo detectado, y Mayús + clic derecho para un punto de ruta. H mantiene posición y L da libre acción.
-   - Espacio es la pausa táctica.
-   - Enter o doble clic pilotan la unidad, y Enter vuelve al mapa.
-   - Rueda para zoom, WASD o el botón central para mover la vista, C para centrar y F1 / I para la ayuda.
-3. **Niebla de guerra:** sólo ves a los enemigos que alguna unidad tuya ve. Al perderlos queda un rombo con **?** en su última posición conocida.
+1. **Despliegue:** la simulación está parada. Arrastra las unidades dentro de la zona, o selecciona y haz clic derecho para colocarlas en formación. Enter (o el botón COMBATE) empieza.
+2. **Grupos:**
+   - 1-9 selecciona un grupo (pulsado dos veces, centra la vista en él), Mayús + número lo añade a la selección y 0 selecciona todo el ejército.
+   - Clic en una unidad selecciona su grupo entero; otro clic (o Alt + clic) deja sólo esa unidad. La caja selecciona lo que encierre y Mayús añade.
+   - **G + número** crea un grupo con la selección (las unidades salen de su grupo anterior). Así formas grupos mixtos, por ejemplo tanques con infantería.
+3. **Órdenes en conjunto:**
+   - **Clic derecho:** mover en formación (blindados delante, infantería en medio, aviación detrás). Sobre un enemigo detectado, todos lo atacan. Mayús + clic derecho añade un punto de ruta.
+   - **Q + clic (ATACAR):** el grupo avanza hacia la zona combatiendo todo lo que encuentra y, al llegar, se queda defendiéndola.
+   - **E + clic (DEFENDER):** el grupo toma posiciones alrededor del punto y sale a combatir a quien entre en un radio de 200 m, para volver luego a su puesto.
+   - **H** mantener posición (disparan sin moverse) y **L** libre acción.
+   - Un grupo en marcha va a la velocidad de su unidad de tierra más lenta, para llegar junto. Los refuerzos que despliegan se unen a la orden de su grupo.
+4. **Mapa táctico:** espacio es la pausa táctica; Enter o doble clic pilotan la unidad, y Enter vuelve al mapa. Rueda para zoom; WASD, los bordes de la pantalla o el botón central mueven la vista; C centra y F1 / I muestra la ayuda.
+5. **Niebla de guerra:** sólo ves a los enemigos que alguna unidad tuya ve. Al perderlos queda un rombo con **?** en su última posición conocida.
 
-Las tarjetas inferiores muestran blindaje, calor (mechs) o munición (vehículos), orden y estado de cada unidad. En el mapa, las letras indican el tipo: L/M/P/A mechs, T tanque, H helicóptero, V avión (las aéreas con una raya encima) e I infantería.
+Las tarjetas inferiores muestran cada grupo: unidades vivas, salud media y orden dominante. En el mapa, cada unidad lleva la letra de su tipo (L/M/P/A mechs, T tanque, H helicóptero, V avión, I infantería), una franja y un número con el color de su grupo, y una raya encima si vuela. Al pilotar, el panel lateral resume el estado de los grupos.
 
 ## Estructura
 

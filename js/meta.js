@@ -12,7 +12,6 @@ const UPGRADES = [
   { id: 'mg', n: 'AMETRALLADORA RAPIDA', d: '+12% DE CADENCIA DEL ARMA G1 (AMETRALLADORA, FUSILES)', base: 100, max: 3 },
   { id: 'cn', n: 'CAÑON DE ALTO CALIBRE', d: '+15% DE DAÑO DEL ARMA G2 (CAÑON, COHETES, BOMBAS)', base: 120, max: 3 },
   { id: 'msl', n: 'LANZADORES AMPLIADOS', d: '+1 MISIL POR LANZADOR EN CADA ANDANADA', base: 150, max: 2 },
-  { id: 'ammo', n: 'CARGADORES DE MISILES', d: '+3 ANDANADAS (MECH) O +2 CARGAS POR ARMA (VEHICULOS)', base: 80, max: 3 },
   { id: 'heat', n: 'DISIPADORES', d: '+1.2 DE DISIPACION DE CALOR POR SEGUNDO', base: 100, max: 3 },
   { id: 'spd', n: 'SERVOMOTORES', d: '+6% DE VELOCIDAD', base: 110, max: 3 },
   { id: 'jump', n: 'PROPULSORES', d: '+25% DE COMBUSTIBLE DE SALTO', base: 90, max: 2 },
@@ -30,12 +29,10 @@ function applyUpgrades(e) {
     if (w.g === 0) d.cd = d.cd / (1 + 0.12 * L('mg'));
     if (w.g === 1) d.dmg = Math.round(d.dmg * (1 + 0.15 * L('cn')) * 10) / 10;
     if (d.type === 'missile' && d.count > 1) d.count += L('msl');
-    if (w.ammoMax) w.ammo = w.ammoMax = w.ammoMax + 2 * L('ammo');
     w.def = d;
   }
   e.maxSpd *= 1 + 0.06 * L('spd');
   if (!mech) return;
-  e.mslMax = e.msl = MSL_BASE + 3 * L('ammo');
   e.dissip += 1.2 * L('heat'); e.fuelMul = 1 + 0.25 * L('jump');
 }
 function updateArmory() {

@@ -123,7 +123,7 @@ function drawHangar() {
   let y0 = HY + rows.length * HR + 4;
   box(HX, y0, UW - HX - 4, 44, 'rgba(0,14,6,0.85)');
   text('ARMAMENTO', HX + 5, y0 + 4, '#7fe6ff'); text('DAÑO', HX + 150, y0 + 4, '#6a9a7a', 1, 'right'); text('ALCANCE', HX + 200, y0 + 4, '#6a9a7a', 1, 'right'); text('RECARGA', HX + 248, y0 + 4, '#6a9a7a', 1, 'right');
-  const wl = veh ? veh.weapons.map(([k, g]) => ['G' + (g + 1), WEAPONS[k], WEAPONS[k].name + (WEAPONS[k].ammo ? ' (' + WEAPONS[k].ammo + ')' : ''), 1, g])
+  const wl = veh ? veh.weapons.map(([k, g]) => ['G' + (g + 1), WEAPONS[k], WEAPONS[k].name, 1, g])
     : [['G1', WEAPONS['mg_' + ch.id], 'AMETRALLADORA', 1, 0], ['G2', WEAPONS['cn_' + ch.id], 'CAÑON', 1, 1], ['G3', WEAPONS['rkl_' + ch.id], 'MISILES GUIADOS X2', 2, 2]];
   wl.forEach(([g, w, n, m, gi], i) => { const y = y0 + 13 + i * 9, gc = ['#7dff3a', '#ffd23a', '#ff9a2a'][gi];
     text(g, HX + 5, y, gc); text(n, HX + 19, y, '#e8f0d0');
