@@ -14,14 +14,17 @@ function saveMission() { store.set('mission', { mapI: G.mapI, timeI: G.timeI, ob
 
 // ---------- portada ----------
 const TITLE_MECHS = [0, 1, 2, 3].map(i => ({ ch: CHASSIS[i], cfg: defaultConfig(CHASSIS[i]), team: i % 2 ? 'B' : 'A', h: 0, ta: 0, phase: i, x: 0, y: 0, armor: null }));
+const menuItems = () => [...MODES, { id: 'opts', name: 'OPCIONES', d: 'VOLUMEN, EFECTO CRT, MINIMAPA Y TECLAS' }];
+function menuAct(i) { if (menuItems()[i].id === 'opts') return openOptions('menu'); G.modeI = i; enterHangar(); }
 function updateMenu() {
-  const n = MODES.length;
-  if (pressed.arrowup || pressed.w || pressed.padu) { G.modeI = (G.modeI + n - 1) % n; SFX.sw(); }
-  if (pressed.arrowdown || pressed.s || pressed.padd) { G.modeI = (G.modeI + 1) % n; SFX.sw(); }
-  for (let i = 0; i < n; i++) if (pressed['' + (i + 1)]) { G.modeI = i; enterHangar(); return; }
+  const n = menuItems().length; G.menuSel = clamp(G.menuSel == null ? G.modeI : G.menuSel, 0, n - 1);
+  if (pressed.arrowup || pressed.w || pressed.padu) { G.menuSel = (G.menuSel + n - 1) % n; SFX.sw(); }
+  if (pressed.arrowdown || pressed.s || pressed.padd) { G.menuSel = (G.menuSel + 1) % n; SFX.sw(); }
+  for (let i = 0; i < MODES.length; i++) if (pressed['' + (i + 1)]) { G.menuSel = i; return menuAct(i); }
+  if (pressed.o) { G.menuSel = n - 1; return menuAct(n - 1); }
   const mx = umx(), my = umy();
-  MODES.forEach((m, i) => { const y = 108 + i * 22; if (mx > 140 && mx < 340 && my > y - 3 && my < y + 15) { if (mouse.moved > 0) G.modeI = i; if (pressed.lmb) { G.modeI = i; enterHangar(); } } });
-  if (pressed.enter || pressed[' ']) enterHangar();
+  for (let i = 0; i < n; i++) { const y = 74 + i * 19; if (mx > 140 && mx < 340 && my > y - 3 && my < y + 15) { if (mouse.moved > 0) G.menuSel = i; if (pressed.lmb) { G.menuSel = i; return menuAct(i); } } }
+  if (pressed.enter || pressed[' ']) menuAct(G.menuSel);
 }
 function enterHangar() { auInit(); G.state = 'hangar'; G.hSel = G.hSel || 0; G.hMsg = ''; saveMission(); SFX.ok(); }
 function drawTitleBG() {
@@ -33,27 +36,34 @@ function drawTitleBG() {
 function drawMenu() {
   text('STEEL HORIZON', W / 2, 18, '#7dff3a', 5, 'center', '#0a3a0a');
   text('COMBATE MECH CENITAL 2D', W / 2, 50, '#ffd23a', 1, 'center');
-  text('ELIGE MODO', W / 2, 92, '#9a9a9a', 1, 'center');
-  MODES.forEach((m, i) => {
-    const y = 108 + i * 22, sel = i === G.modeI;
-    ctx.fillStyle = sel ? 'rgba(20,60,30,0.9)' : 'rgba(0,10,4,0.7)'; ctx.fillRect(140, y - 3, 200, 18); if (sel) { ctx.fillStyle = '#7dff3a'; ctx.fillRect(140, y - 3, 2, 18); }
-    text('[' + (i + 1) + '] ' + m.name, 148, y, sel ? '#fff' : '#a8c0a8'); text(m.d, 148, y + 8, sel ? '#7fe6ff' : '#4a6a5a');
+  text('CREDITOS ' + credits(), W - 6, 4, '#5aa0ff', 1, 'right');
+  menuItems().forEach((m, i) => {
+    const y = 74 + i * 19, sel = i === G.menuSel;
+    ctx.fillStyle = sel ? 'rgba(20,60,30,0.9)' : 'rgba(0,10,4,0.7)'; ctx.fillRect(140, y - 3, 200, 17); if (sel) { ctx.fillStyle = '#7dff3a'; ctx.fillRect(140, y - 3, 2, 17); }
+    text((m.id === 'opts' ? '[O] ' : '[' + (i + 1) + '] ') + m.name, 148, y, sel ? '#fff' : '#a8c0a8'); text(m.d, 148, y + 7, sel ? '#7fe6ff' : '#4a6a5a');
   });
-  const L = [['WASD', 'MOVER (EJES DE PANTALLA)'], ['RATON', 'APUNTAR EL TORSO'], ['CLIC IZQ · CLIC DER', 'AMETRALLADORA · CAÑON (AL RECARGAR)'], ['ESPACIO', 'MISILES AL PUNTO APUNTADO'], ['FLECHAS', 'SIN RATON: APUNTAR Y DISPARAR'], ['Q / TAB · R', 'FIJAR BLANCO · SEGUIMIENTO'], ['SHIFT', 'PROPULSORES DE SALTO'], ['V · T · RUEDA', 'TERMICA · PALETA · ZOOM'], ['ESC / P', 'PAUSA'], ['MANDO Y TACTIL', 'COMPATIBLES']];
-  L.forEach((l, i) => { text(l[0], W / 2 - 6, 180 + i * 7, '#7fe6ff', 1, 'right'); text(l[1], W / 2 + 6, 180 + i * 7, '#c8d0c0'); });
-  if ((G.t * 2 | 0) % 2) text(TOUCH ? 'TOCA UN MODO' : 'ENTER O CLIC PARA ENTRAR EN EL HANGAR', W / 2, H - 9, '#fff', 1, 'center');
+  const showLB = lbLoad().length && (G.t - (G.lbHiT || -99) < 20 || ((G.t / 7) | 0) % 2 === 1);
+  if (showLB) drawLB(W / 2, 172, 8);
+  else {
+    const L = [['WASD', 'MOVER'], ['RATON', 'APUNTAR EL TORSO'], ['CLIC IZQ · CLIC DER', 'AMETRALLADORA · CAÑON (AL RECARGAR)'], ['ESPACIO', 'MISILES AL PUNTO APUNTADO'], ['FLECHAS', 'SIN RATON: APUNTAR Y DISPARAR'], ['Q / TAB · R', 'FIJAR BLANCO · SEGUIMIENTO'], ['SHIFT', 'PROPULSORES DE SALTO'], ['V · T · B · RUEDA', 'TERMICA · PALETA · MINIMAPA · ZOOM'], ['ESC / P', 'PAUSA']];
+    L.forEach((l, i) => { text(l[0], W / 2 - 6, 172 + i * 7, '#7fe6ff', 1, 'right'); text(l[1], W / 2 + 6, 172 + i * 7, '#c8d0c0'); });
+  }
+  if ((G.t * 2 | 0) % 2) text(TOUCH ? 'TOCA UN MODO' : 'ENTER O CLIC PARA ENTRAR', W / 2, H - 9, '#fff', 1, 'center');
 }
 
 // ---------- hangar ----------
 let HG = null;
+const isCamp = () => MODES[G.modeI].id === 'camp';
 function hangarRows() {
-  const r = [{ id: 'ch', n: 'CHASIS' }, { id: 'map', n: 'MAPA' }, { id: 'time', n: 'HORA' }];
+  if (isCamp()) { if (!G.camp || G.camp.over) newCampaign(); return [{ id: 'ch', n: 'CHASIS' }, { id: 'arm', n: 'ARMERIA' }, { id: 'go', n: '>> DESPLEGAR EN EL SECTOR ' + G.camp.sector }]; }
+  const r = [{ id: 'ch', n: 'CHASIS' }, { id: 'arm', n: 'ARMERIA' }, { id: 'map', n: 'MAPA' }, { id: 'time', n: 'HORA' }];
   if (MODES[G.modeI].id !== 'train') r.push({ id: 'obj', n: 'OBJETIVO' }, { id: 'diff', n: 'DIFICULTAD' });
   r.push({ id: 'go', n: '>> DESPLEGAR' }); return r;
 }
 function hangarChange(row, d) {
   const h = HG;
   if (row.id === 'ch') { const i = CHASSIS.findIndex(c => c.id === h.ch); h.ch = CHASSIS[(i + d + CHASSIS.length) % CHASSIS.length].id; h.cfg = defaultConfig(chassisById(h.ch)); }
+  else if (row.id === 'arm') { G.state = 'armory'; G.armSel = 0; G.armMsg = ''; SFX.ok(); return; }
   else if (row.id === 'map') G.mapI = (G.mapI + d + MAPS.length) % MAPS.length;
   else if (row.id === 'time') G.timeI = (G.timeI + d + TIMES.length) % TIMES.length;
   else if (row.id === 'obj') G.objI = (G.objI + d + OBJECTIVES.length) % OBJECTIVES.length;
@@ -71,6 +81,7 @@ function updateHangar() {
   if (pressed.arrowleft || pressed.a || pressed.padl) hangarChange(row, -1);
   if (pressed.arrowright || pressed.d || pressed.padr) hangarChange(row, 1);
   if (pressed.escape) { G.state = 'menu'; SFX.sw(); return; }
+  if (row.id === 'arm' && (pressed.enter || pressed[' '])) return hangarChange(row, 1);
   if (pressed.enter || (pressed[' '] && row.id === 'go')) return deploy();
   // ratón
   const mx = umx(), my = umy(), ri = Math.floor((my - HY + 2) / HR);
@@ -99,6 +110,7 @@ function drawHangar() {
     if (r.id === 'go') { text(r.n, HX + (UW - HX) / 2, y + 1, (G.t * 3 | 0) % 2 || !sel ? '#7fe6ff' : '#fff', 1, 'center'); return; }
     let val = '', vc = '#fff';
     if (r.id === 'ch') val = ch.name + ' (' + ch.cls + ')';
+    else if (r.id === 'arm') { val = 'CREDITOS ' + credits(); vc = '#5aa0ff'; }
     else if (r.id === 'map') val = MAPS[G.mapI].name; else if (r.id === 'time') val = TIMES[G.timeI].name;
     else if (r.id === 'obj') val = OBJECTIVES[G.objI].name; else if (r.id === 'diff') { val = DIFFS[G.diffI].n; vc = DIFFS[G.diffI].c; }
     text(r.n, HX + 5, y + 1, sel ? '#7fe6ff' : '#6a9a7a');
@@ -120,20 +132,26 @@ function drawHangar() {
   // descripción de la fila
   const r = rows[G.hSel]; let d = '';
   if (r.id === 'ch') d = 'CUANTO MAS GRANDE EL MECH, MAS DAÑO Y ALCANCE, PERO MAS LENTO';
+  else if (r.id === 'arm') d = 'GASTA CREDITOS EN MEJORAS PERMANENTES PARA TU MECH (ENTER)';
   else if (r.id === 'map') d = MAPS[G.mapI].d; else if (r.id === 'time') d = 'ALCANCE VISUAL ' + TIMES[G.timeI].m + ' M' + (G.timeI === 2 ? ' · USA LA TERMICA (V)' : '');
   else if (r.id === 'obj') d = OBJECTIVES[G.objI].d + ' · ' + fmtT(OBJECTIVES[G.objI].time);
   else if (r.id === 'diff') d = DIFFS[G.diffI].d; else d = mode.d;
+  if (isCamp() && r.id === 'go') { const nx = G.camp.next; d = 'SECTOR ' + G.camp.sector + ': ' + OBJECTIVES[nx.objI].name + ' · ' + MAPS[nx.mapI].name + ' · ' + TIMES[nx.timeI].name; }
   text(d, W / 2, 212, '#c8d0c0', 1, 'center');
+  if (isCamp()) text('PUNTOS DE CAMPAÑA ' + G.camp.score + (G.camp.sector > 1 ? ' · SECTORES SUPERADOS ' + (G.camp.sector - 1) : ''), W / 2, 222, '#ffd23a', 1, 'center');
   const rec = store.get('rec_' + mode.id + '_' + (mode.id === 'train' ? null : OBJECTIVES[G.objI].id), 0);
   if (mode.id !== 'train' && rec) text('RECORD ' + OBJECTIVES[G.objI].name + ': ' + rec, W / 2, 234, '#7a8a7a', 1, 'center');
   text(TOUCH ? 'TOCA < > PARA CAMBIAR' : 'ARRIBA/ABAJO FILA · IZQ/DER CAMBIAR · ENTER DESPLEGAR · ESC MENU', W / 2, H - 10, '#7a8a7a', 1, 'center');
 }
 
 // ---------- pausa ----------
-const PAUSE_OPTS = ['CONTINUAR', 'HANGAR', 'MENU PRINCIPAL', 'SONIDO', 'PALETA CRT', 'ZOOM'];
+const PAUSE_OPTS = ['CONTINUAR', 'HANGAR', 'MENU PRINCIPAL', 'OPCIONES', 'SONIDO'];
 function pauseAction(i) {
-  if (i === 0) { G.state = 'play'; } else if (i === 1) { G.state = 'hangar'; setJetSound(false); } else if (i === 2) { G.state = 'menu'; setJetSound(false); }
-  else if (i === 3) toggleMute(); else if (i === 4) { PALI = (PALI + 1) % PALETTES.length; store.set('pal', PALI); } else if (i === 5) setZoom(ZI + 1);
+  if (i === 0) G.state = 'play';
+  else if (i === 1) { restoreSettings(); G.state = 'hangar'; setJetSound(false); }
+  else if (i === 2) { restoreSettings(); G.state = 'menu'; setJetSound(false); }
+  else if (i === 3) return openOptions('pause');
+  else if (i === 4) toggleMute();
   SFX.sw();
 }
 function updatePause() {
@@ -151,7 +169,7 @@ function drawPause() {
   text('PAUSA', W / 2, 50, '#7fe6ff', 4, 'center');
   PAUSE_OPTS.forEach((o, i) => {
     const y = 90 + i * 14, sel = i === G.pauseSel;
-    let v = o; if (i === 3) v += ': ' + (AU.on ? 'SI' : 'NO'); if (i === 4) v += ': ' + PALETTES[PALI][0]; if (i === 5) v += ': ' + ZOOMS[ZI][2];
+    let v = o; if (i === 4) v += ': ' + (AU.on ? 'SI' : 'NO');
     ctx.fillStyle = sel ? 'rgba(20,60,30,0.95)' : 'rgba(0,12,4,0.7)'; ctx.fillRect(170, y - 3, 140, 12);
     text(v, W / 2, y, sel ? '#fff' : '#a8c0a8', 1, 'center');
   });
@@ -162,16 +180,18 @@ function drawPause() {
 function updateResult(dt) {
   G.resultT += dt; updateFx(dt);
   if (G.resultT < 1) return;
-  if (pressed.enter || pressed.lmb || pressed[' ']) { G.state = 'hangar'; SFX.sw(); }
-  else if (pressed.escape) { G.state = 'menu'; SFX.sw(); }
+  const r = G.result, go = st => { restoreSettings(); SFX.sw(); if (r.campOver && r.qualifies) startInitials(); else G.state = st; };
+  if (pressed.enter || pressed.lmb || pressed[' ']) go('hangar');
+  else if (pressed.escape) go('menu');
 }
 function drawResult() {
   const r = G.result, a = Math.min(1, G.resultT * 1.5);
   ctx.fillStyle = `rgba(0,0,0,${0.75 * a})`; fullRect();
-  text(r.win ? 'VICTORIA' : 'DERROTA', W / 2, 40, r.win ? '#7dff3a' : '#ff3a3a', 5, 'center');
+  text(r.win ? 'VICTORIA' : 'DERROTA', W / 2, 30, r.win ? '#7dff3a' : '#ff3a3a', 5, 'center');
+  if (r.sector) text(r.campOver ? 'CAMPAÑA TERMINADA EN EL SECTOR ' + r.sector + ' · TOTAL ' + r.campScore + ' PUNTOS' : 'SECTOR ' + r.sector + ' SUPERADO · SIGUIENTE: SECTOR ' + r.next, W / 2, 88, r.campOver ? '#ff9a3a' : '#7fe6ff', 1, 'center');
   text(r.reason, W / 2, 76, '#e8f0d0', 1, 'center');
-  const L = [['OBJETIVO', OBJECTIVES[G.objI].name + ' · ' + MAPS[G.mapI].name], ['TIEMPO', fmtT(r.time)], ['DERRIBOS PROPIOS', '' + r.kills], ['BONUS', '' + Math.round(r.bonus)], ['PUNTOS', '' + Math.round(r.score)], ['RECORD', '' + Math.round(r.rec)]];
-  L.forEach((l, i) => { text(l[0], W / 2 - 8, 100 + i * 12, '#6a9a7a', 1, 'right'); text(l[1], W / 2 + 8, 100 + i * 12, '#fff'); });
-  if (r.newRec && (G.t * 3 | 0) % 2) text('¡NUEVO RECORD!', W / 2, 178, '#ffd23a', 2, 'center');
+  const L = [['OBJETIVO', OBJECTIVES[G.objI].name + ' · ' + MAPS[G.mapI].name], ['TIEMPO', fmtT(r.time)], ['DERRIBOS PROPIOS', '' + r.kills], ['BONUS', '' + Math.round(r.bonus)], ['PUNTOS', '' + Math.round(r.score)], ['RECORD', '' + Math.round(r.rec)], ['CREDITOS', '+' + r.earn + ' (TOTAL ' + credits() + ')']];
+  L.forEach((l, i) => { text(l[0], W / 2 - 8, 102 + i * 11, '#6a9a7a', 1, 'right'); text(l[1], W / 2 + 8, 102 + i * 11, i === 6 ? '#5aa0ff' : '#fff'); });
+  if ((r.newRec || (r.campOver && r.qualifies)) && (G.t * 3 | 0) % 2) text('¡NUEVO RECORD!', W / 2, 186, '#ffd23a', 2, 'center');
   if (G.resultT > 1 && (G.t * 2 | 0) % 2) text(TOUCH ? 'TOCA PARA VOLVER AL HANGAR' : 'ENTER: HANGAR · ESC: MENU', W / 2, H - 14, '#fff', 1, 'center');
 }

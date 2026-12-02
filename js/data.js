@@ -12,7 +12,7 @@ const FIRE_ARC = 0.12;    // ±7° para disparar
 const RADAR_R = 210;      // 420 m
 const VIS_GRACE = 0.6;
 const GRAV = 24;          // m/s² (salto)
-const ARMOR_MUL = 1.5;    // en 2D casi todo impacta: más blindaje para que los combates duren
+const ARMOR_MUL = 2.1;    // en 2D casi todo impacta: más blindaje para que los combates duren
 
 // slot: E energía · B balística · M misiles
 const WEAPONS = {
@@ -27,6 +27,9 @@ const WEAPONS = {
   lrm10: { name: 'LRM-10', slot: 'M', tons: 5, heat: 7, cd: 4.5, dmg: 2.6, range: 450, type: 'missile', count: 10, speed: 95, guided: true },
   // sólo vehículos
   cannon: { name: 'CAÑÓN', slot: null, tons: 0, heat: 1, cd: 1.8, dmg: 5, range: 260, type: 'shell', speed: 210, color: '#ffcc66', glow: 'y', size: 1 },
+  // vehículos de apoyo
+  tmg: { name: 'AMETRALLADORA', slot: null, tons: 0, heat: 0, cd: 0.14, dmg: 0.9, range: 170, type: 'shell', speed: 330, color: '#ffe080', glow: 'y', size: 1, spread: 0.05, snd: 'mg' },
+  hrk: { name: 'COHETES', slot: null, tons: 0, heat: 0, cd: 3.2, dmg: 2.5, count: 4, range: 200, type: 'missile', speed: 160, guided: false, splash: 6 },
   tlaser: { name: 'LÁSER', slot: null, tons: 0, heat: 0, cd: 1.6, dmg: 3, range: 180, type: 'beam', color: '#30ff60', glow: 'g', width: 1 },
 };
 const SLOT_NAME = { E: 'ENERGÍA', B: 'BALÍSTICA', M: 'MISILES' };
@@ -109,6 +112,7 @@ const DIFFS = [
   { n: 'DIFÍCIL', c: '#ff3a3a', skill: 0.85, dmg: 1.25, d: 'PILOTOS VETERANOS. PUNTOS X1.5' },
 ];
 const MODES = [
+  { id: 'camp', name: 'CAMPAÑA', d: 'SECTORES CADA VEZ MAS DUROS · MEJORA TU MECH ENTRE MISIONES' },
   { id: 'train', name: 'ENTRENAMIENTO', d: 'PRACTICA LIBRE: DIANAS, LECCIONES Y SIN MUERTE' },
   { id: 'battle', name: 'BATALLA 5 VS 5', d: 'TU ESCUADRA CONTRA OTRA: ASALTO, DEFENSA, CONQUISTA O ESCOLTA' },
   { id: 'strat', name: 'ESTRATEGIA 6 VS 6', d: 'DIRIGE UNA COMPAÑIA DESDE EL MAPA Y PILOTA CUALQUIER MECH' },

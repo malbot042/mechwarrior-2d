@@ -23,6 +23,7 @@ function cycleTarget(d) {
 }
 function fireGroup(p, g, tgt, ax, ay) {
   let n = 0;
+  if (g === 2 && p.msl < 0.5) { if (PA('missiles') || pressed.e || pressed.l) { msg('SIN MISILES', '#ff6a3a', 1); SFX.deny(); } return; }
   for (const w of p.weapons) {
     if (w.g !== g || w.cd > 0 || !mountOk(p, w)) continue;
     if (tgt && Math.hypot(tgt.x - p.x, tgt.y - p.y) > w.def.range * PXM) continue;
@@ -32,7 +33,7 @@ function fireGroup(p, g, tgt, ax, ay) {
 }
 function updatePlayer(dt) {
   const p = player;
-  let mx = (K('d') ? 1 : 0) - (K('a') ? 1 : 0), my = (K('s') ? 1 : 0) - (K('w') ? 1 : 0);
+  let mx = (KA('right') ? 1 : 0) - (KA('left') ? 1 : 0), my = (KA('down') ? 1 : 0) - (KA('up') ? 1 : 0);
   if (pad) { mx += pad.mx; my += pad.my; } if (TOUCH) { mx += TCH.mx; my += TCH.my; }
   const mm = Math.min(1, Math.hypot(mx, my)), want = mm > 0.15 ? Math.atan2(my, mx) : null;
   // apuntado
@@ -42,8 +43,8 @@ function updatePlayer(dt) {
   if (pad && pad.aimMag > 0.35) { aimMode = 'pad'; G.keyAim = Math.atan2(pad.ay, pad.ax); G.track = false; }
   if (TOUCH && TCH.fire) { aimMode = 'touch'; G.keyAim = TCH.aim; keyFire = true; G.track = false; }
   if (mouse.moved > 6 && !TOUCH) { aimMode = 'mouse'; if (G.track) { G.track = false; G.lock = null; } }
-  if (pressed.q || pressed.tab) lockNearest();
-  if (pressed.r) { if (G.track) { G.track = false; G.lock = null; msg('SEGUIMIENTO DESACTIVADO', '#7fe6ff', 1); } else lockNearest(); }
+  if (PA('lock') || pressed.tab) lockNearest();
+  if (PA('track')) { if (G.track) { G.track = false; G.lock = null; msg('SEGUIMIENTO DESACTIVADO', '#7fe6ff', 1); } else lockNearest(); }
   if (G.track && G.lock && (!G.lock.alive || !visToPlayer(G.lock))) { G.track = false; G.lock = null; msg('BLANCO PERDIDO', '#ff9a3a', 1.2); }
   let tgt = null, ax, ay;
   if (G.track && G.lock) { tgt = G.lock; ax = tgt.x; ay = tgt.y; }
@@ -61,7 +62,7 @@ function updatePlayer(dt) {
   // piernas: WASD en ejes de pantalla; parado y fuera del arco, giran hacia la mira
   let legW = want, mag = mm;
   if (want == null && Math.abs(wrap(aimA - p.h)) > TORSO_LIMIT * 0.85) { legW = aimA; mag = 0.01; }
-  p.jet = K('shift') || TCH.jet;
+  p.jet = KA('jump') || TCH.jet;
   const h0 = p.h;
   driveMech(p, dt, legW, mag);
   aimTorso(p, dt, aimA);
@@ -71,10 +72,10 @@ function updatePlayer(dt) {
   const off = Math.abs(wrap(aimA - p.ta)), outArc = Math.abs(wrap(aimA - p.h)) > TORSO_LIMIT + FIRE_ARC * 0.5;
   G.fireState = p.shutdown > 0 ? 'OFF' : outArc ? 'ARC' : off > FIRE_ARC ? 'TURNING' : tgt ? 'READY' : 'FREE';
   if (p.shutdown > 0) return;
-  const g1 = (mouse.down && !TOUCH) || K('j') || keyFire || K('padg1');
+  const g1 = (mouse.down && !TOUCH) || KA('mg') || keyFire || K('padg1');
   // botón derecho mantenido: el cañón dispara solo en cuanto recarga · espacio: andanada de misiles al punto apuntado
-  const g2 = mouse.rdown || K('f') || K('k') || K('padg2') || TCH.g2;
-  const g3 = K(' ') || K('e') || K('l') || K('padg3') || TCH.g3;
+  const g2 = mouse.rdown || KA('cannon') || K('k') || K('padg2') || TCH.g2;
+  const g3 = KA('missiles') || K('e') || K('l') || K('padg3') || TCH.g3;
   if ((g1 || g2 || g3) && (G.fireState === 'READY' || G.fireState === 'FREE')) {
     if (g1) fireGroup(p, 0, tgt, ax, ay); if (g2) fireGroup(p, 1, tgt, ax, ay); if (g3) fireGroup(p, 2, tgt, ax, ay);
   }
@@ -103,7 +104,7 @@ function resetWorldState() {
   G.msgT = 0; G.ejectT = 0; G.squadOrder = 'free'; G.squadTarget = null; G.squadPoint = -1; G.trucks = []; G.cap = null; G.cq = null; G.view = 'pilot'; G.strat = null;
   G.delivered = 0; G.lost = 0; G.result = null; G.inten = 0; aimMode = TOUCH ? 'touch' : 'mouse';
 }
-function playerSpec() { const h = loadHangar(); return { chId: h.ch, cfg: h.cfg }; }
+function playerSpec() { const h = loadHangar(); return { chId: h.ch, cfg: h.cfg, upg: true }; }
 function freeSpot(cx, cy, r, R) {
   for (let i = 0; i < 40; i++) { const a = R ? R() * 6.283 : rand(0, 6.283), d = (R ? R() : Math.random()) * r, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d, tx = Math.floor(x / TS), ty = Math.floor(y / TS);
     let ok = true; for (let oy = -1; oy <= 1 && ok; oy++) for (let ox = -1; ox <= 1 && ok; ox++) { const v = tget(tx + ox, ty + oy); if (v === T_B || v === T_R || v === T_WA) ok = false; }
@@ -112,7 +113,10 @@ function freeSpot(cx, cy, r, R) {
 }
 function startMission() {
   auInit(); resetWorldState();
-  G.mode = MODES[G.modeI].id; G.objId = G.mode === 'train' ? null : OBJECTIVES[G.objI].id;
+  G.mode = MODES[G.modeI].id; G.campaign = G.mode === 'camp';
+  if (G.campaign) campaignSetup();         // sector de campaña: mapa, hora y objetivo al azar
+  setupEnemy();
+  G.earn = 0; G.objId = G.mode === 'train' ? null : OBJECTIVES[G.objI].id;
   const seed = Math.random() * 1e9 | 0;
   genWorld(MAPS[G.mapI].id, seed, { mode: G.mode, obj: G.objId });
   if (G.mode === 'train') startTraining(); else if (G.mode === 'battle') startBattle(); else startStrategy();
@@ -128,7 +132,7 @@ const LESSONS = [
 ];
 function startTraining() {
   const c = world.bases.A, s = playerSpec();
-  player = makeMech(s.chId, s.cfg, 'A', c.x, c.y + 40, { name: 'LANZA-1' }); player.isPlayer = true; ents.push(player);
+  player = makeMech(s.chId, s.cfg, 'A', c.x, c.y + 40, { name: 'LANZA-1' }); player.isPlayer = true; applyUpgrades(player); ents.push(player);
   G.trainArmed = false; G.trainQ = []; G.walked = 0; G.turned = 0; G.showLessons = true;
   const hasW = world.t.some(v => v === T_WA), hasT = world.t.some(v => v === T_TR);
   G.lessons = LESSONS.filter(([id]) => (id !== 'water' || hasW) && (id !== 'tree' || hasT) && (!/^g\d$/.test(id) || player.weapons.some(w => w.g === +id[1] - 1))).map(([id, n]) => ({ id, n, done: false }));
@@ -169,22 +173,24 @@ function teamSpawn(team, i, n) {
 }
 function spawnUnit(team, spec, i, n) {
   const p = spec.pos || teamSpawn(team, i, n);
-  const e = makeMech(spec.chId, spec.cfg, team, p.x, p.y, { name: spec.name, sid: spec.sid, skill: team === 'B' ? DIFFS[G.diffI].skill : 0.6, h: team === 'A' ? -Math.PI / 2 : (G.objId === 'escolta' ? Math.PI : Math.PI / 2) });
-  e.spec = spec; ents.push(e);
+  const e = makeMech(spec.chId, spec.cfg, team, p.x, p.y, { name: spec.name, sid: spec.sid, skill: team === 'B' ? G.enemySkill : 0.6, h: team === 'A' ? -Math.PI / 2 : (G.objId === 'escolta' ? Math.PI : Math.PI / 2) });
+  e.spec = spec; ents.push(e); if (spec.upg) applyUpgrades(e);
   if (spec.isPlayer) { e.isPlayer = true; player = e; } else makeAI(e, { slot: spec.slot, home: world.bases[team] });
   return e;
 }
 function startBattle() {
   setupObjectiveState();
   const s = playerSpec();
-  spawnUnit('A', { chId: s.chId, cfg: s.cfg, name: 'LANZA-1', isPlayer: true, slot: -1 }, 0, 5);
+  spawnUnit('A', { chId: s.chId, cfg: s.cfg, upg: true, name: 'LANZA-1', isPlayer: true, slot: -1 }, 0, 5);
   ALLY_ROSTER.forEach((c, i) => spawnUnit('A', { chId: c, cfg: defaultConfig(chassisById(c)), name: 'LANZA-' + (i + 2), slot: i }, i + 1, 5));
-  ENEMY_ROSTER[G.diffI].slice(0, 5).forEach((c, i) => spawnUnit('B', { chId: c, cfg: defaultConfig(chassisById(c)), name: ENEMY_NAMES[c] + ' ' + (i + 1), slot: i }, i, 5));
+  spawnSupport();
+  G.enemyRoster.slice(0, G.enemyN).forEach((c, i) => spawnUnit('B', { chId: c, cfg: defaultConfig(chassisById(c)), name: ENEMY_NAMES[c] + ' ' + (i + 1), slot: i }, i, 5));
   const o = OBJECTIVES[G.objI];
-  msg('BATALLA: ' + o.name, '#ffd23a', 3.5, o.d);
+  msg((G.campaign ? 'SECTOR ' + G.camp.sector + ': ' : 'BATALLA: ') + o.name, '#ffd23a', 3.5, o.d);
 }
 function setupObjectiveState() {
-  G.tickets = { A: 10, B: 10 }; G.timeLimit = OBJECTIVES[G.objI].time;
+  // en asalto el enemigo defiende con torretas: tiene un 20 % menos de refuerzos
+  G.tickets = { A: 10, B: G.objId === 'asalto' ? Math.round(G.enemyTickets * 0.8) : G.enemyTickets }; G.timeLimit = OBJECTIVES[G.objI].time;
   if (G.objId === 'asalto' || G.objId === 'defensa') G.cap = { prog: 0, contested: false, att: 0, def: 0 };
   if (G.objId === 'conquista') G.cq = { bar: [0, 0, 0], owner: [null, null, null], score: { A: 0, B: 0 }, acc: 0 };
   if (G.objId === 'escolta' && world.route) {
@@ -192,6 +198,43 @@ function setupObjectiveState() {
     for (let i = 0; i < 3; i++) { const t = makeTruck('A', r0.x, r0.y + i * 34, i); ents.push(t); G.trucks.push(t); }
     G.convoyT = 8; G.ambushT = 35;
   }
+}
+// ---------- enemigo: dificultad normal o progresión de campaña ----------
+function setupEnemy() {
+  if (G.campaign) {
+    const s = G.camp.sector;
+    G.enemySkill = clamp(0.3 + 0.06 * (s - 1), 0.3, 0.95); G.enemyDmg = Math.min(1.6, 0.75 + 0.07 * (s - 1));
+    G.enemyRoster = ENEMY_ROSTER[s <= 2 ? 0 : s <= 4 ? 1 : 2].concat(s >= 7 ? ['goliat', 'titan'] : ['titan', 'centinela']);
+    G.enemyN = Math.min(7, 5 + Math.floor((s - 1) / 3)); G.enemyTickets = Math.min(16, 8 + s);
+    G.support = { tank: Math.min(3, Math.ceil(s / 2)), heli: Math.min(2, Math.floor(s / 3)), turret: Math.min(3, Math.floor(s / 2)) };
+  } else {
+    const d = DIFFS[G.diffI];
+    G.enemySkill = d.skill; G.enemyDmg = d.dmg; G.enemyRoster = ENEMY_ROSTER[G.diffI]; G.enemyN = 5; G.enemyTickets = 10;
+    G.support = [{ tank: 1, heli: 0, turret: 0 }, { tank: 1, heli: 1, turret: 1 }, { tank: 2, heli: 1, turret: 2 }][G.diffI];
+  }
+  G.supportT = 0;
+}
+// vehículos de apoyo del enemigo: tanques, helicópteros y torretas
+function spawnVehicle(kind) {
+  const b = world.bases.B, p = freeSpot(b.x + rand(-60, 60), b.y + rand(-40, 40), 30);
+  const v = kind === 'tank' ? makeTank('B', p.x, p.y, { h: Math.PI / 2 }) : kind === 'heli' ? makeHeli('B', p.x, p.y) : makeTurret('B', p.x, p.y);
+  if (kind === 'tank') { v.hp = v.maxHp = 90; v.maxSpd = 34; }
+  v.support = kind; makeAI(v, { home: b }); ents.push(v); return v;
+}
+function spawnSupport() {
+  const S = G.support; if (!S) return;
+  for (let i = 0; i < S.tank; i++) spawnVehicle('tank');
+  for (let i = 0; i < S.heli; i++) spawnVehicle('heli');
+  // torretas: junto a la base enemiga y, si el enemigo defiende un punto, junto a él
+  for (let i = 0; i < S.turret; i++) {
+    const def = G.objId === 'asalto' && world.points[0] && i === 0 ? world.points[0] : world.bases.B, a = rand(0, 6.283), d = def === world.bases.B ? rand(40, 90) : rand(30, 60);
+    const p = freeSpot(def.x + Math.cos(a) * d, def.y + Math.sin(a) * d, 20), t = makeTurret('B', p.x, p.y); t.support = 'turret'; makeAI(t); ents.push(t);
+  }
+}
+function updateSupport(dt) {
+  const S = G.support; if (!S) return;
+  G.supportT += dt; if (G.supportT < 90) return; G.supportT = 0;
+  for (const k of ['tank', 'heli']) { const n = ents.filter(e => e.alive && e.support === k).length; for (let i = n; i < S[k]; i++) spawnVehicle(k); }
 }
 // ¿cuántos mechs de cada bando hay en el radio de un punto?
 function countIn(p, r) { let a = 0, b = 0; for (const e of ents) { if (!e.alive || e.kind !== 'mech') continue; if (Math.hypot(e.x - p.x, e.y - p.y) < r) e.team === 'A' ? a++ : b++; } return [a, b]; }
@@ -204,7 +247,7 @@ function updateBattle(dt) {
     if (pressed['3'] || pressed.padd) squadOrder('objective');
     if (pressed['4'] || pressed.padl) squadOrder('free');
     // eyección voluntaria
-    if (player && player.alive && K('z')) { G.ejectT += dt; if (G.ejectT >= 1.2) { G.ejectT = 0; msg('¡EYECCIÓN!', '#ff6a3a', 2); kill(player, null); } } else G.ejectT = 0;
+    if (player && player.alive && KA('eject')) { G.ejectT += dt; if (G.ejectT >= 1.2) { G.ejectT = 0; msg('¡EYECCIÓN!', '#ff6a3a', 2); kill(player, null); } } else G.ejectT = 0;
   }
   // objetivos
   if (G.cap) {
@@ -272,10 +315,11 @@ function onKill(e, attacker) {
     if (e.kind === 'target' || e.kind === 'tank') { G.trainQ.push({ t: G.t + 4, kind: e.kind === 'tank' ? 'tank' : e.moving ? 'moving' : 'static' }); if (attacker && attacker.isPlayer) { lesson('kill'); popup(e.x, e.y - 12, e.name + ' DESTRUIDA', '#7dff3a'); } }
     return;
   }
-  const mult = G.diffI === 2 ? 1.5 : 1;
+  const mult = scoreMult();
   if (e.team === 'B' && attacker && attacker.team === 'A') {
     const pts = Math.round(e.value * mult * (attacker.isPlayer ? 1 : 0.25));
-    G.score += pts; if (attacker.isPlayer) { G.kills++; popup(e.x, e.y - 14, '+' + pts, '#ffd23a'); }
+    G.score += pts; G.earn += Math.round(e.value / 5 * (attacker.isPlayer ? 1 : 0.2));
+    if (attacker.isPlayer) { G.kills++; popup(e.x, e.y - 14, '+' + pts, '#ffd23a'); }
   }
   if (e.kind === 'truck') { G.lost++; msg('¡' + e.name + ' DESTRUIDO!', '#ff3a3a', 2.4, 'QUEDAN ' + G.trucks.filter(t => t.alive).length); SFX.radio(); return; }
   if (e.kind !== 'mech') return;
@@ -290,12 +334,17 @@ function onKill(e, attacker) {
 }
 function onTruckArrive(t) { G.delivered++; SFX.capture(); msg(t.name + ' EN LA EXTRACCIÓN', '#7dff3a', 2.4, G.delivered + ' DE 2'); }
 function onTileCollapse() { }
+function scoreMult() { return G.campaign ? 1 + 0.15 * (G.camp.sector - 1) : G.diffI === 2 ? 1.5 : 1; }
 function endMission(win, reason) {
   if (G.state !== 'play') return;
-  const bonus = win ? 500 * (G.diffI === 2 ? 1.5 : 1) : 0; G.score += bonus;
-  const key = 'rec_' + G.mode + '_' + G.objId, rec = store.get(key, 0), newRec = G.score > rec;
+  const bonus = win ? Math.round(500 * scoreMult()) : 0; G.score += bonus;
+  // créditos para la armería
+  G.earn += win ? 150 + (G.campaign ? 50 * G.camp.sector : 0) : 40;
+  addCredits(G.earn);
+  const key = 'rec_' + (G.campaign ? 'camp' : G.mode) + '_' + G.objId, rec = store.get(key, 0), newRec = !G.campaign && G.score > rec;
   if (newRec) store.set(key, G.score);
-  G.result = { win, reason, score: G.score, kills: G.kills, time: G.missionT, bonus, newRec, rec: Math.max(rec, G.score) };
+  G.result = { win, reason, score: G.score, kills: G.kills, time: G.missionT, bonus, newRec, rec: Math.max(rec, G.score), earn: G.earn };
+  if (G.campaign) campaignResult(win);
   G.state = 'result'; G.resultT = 0; setJetSound(false);
   if (win) SFX.win(); else SFX.lose();
 }
@@ -303,8 +352,9 @@ function endMission(win, reason) {
 // ---------- actualización de la misión ----------
 function updateMission(dt) {
   pathBudget = 3;
-  if (pressed.v && G.view === 'pilot') { G.thermal = !G.thermal; SFX.sw(); lesson('thermal'); }
-  if (pressed.t) { PALI = (PALI + 1) % PALETTES.length; store.set('pal', PALI); msg('PALETA CRT: ' + PALETTES[PALI][0], '#c8d0c0', 1.2); }
+  if (PA('minimap') && G.mode !== 'train') { OPTS.mini = !OPTS.mini; saveOpts(); }
+  if (PA('thermal') && G.view === 'pilot') { G.thermal = !G.thermal; SFX.sw(); lesson('thermal'); }
+  if (PA('palette')) { PALI = (PALI + 1) % PALETTES.length; store.set('pal', PALI); msg('PALETA CRT: ' + PALETTES[PALI][0], '#c8d0c0', 1.2); }
   if (mouse.wheel && G.view === 'pilot') { setZoom(clamp(ZI + Math.sign(mouse.wheel), 0, ZOOMS.length - 1)); }
   if ((pressed['+'] || pressed['=']) && G.view === 'pilot') setZoom(Math.max(0, ZI - 1));
   if (pressed['-'] && G.view === 'pilot') setZoom(Math.min(ZOOMS.length - 1, ZI + 1));
@@ -319,14 +369,16 @@ function updateMission(dt) {
       if (e === player && G.view === 'pilot') updatePlayer(dt);
       else if (e.kind === 'truck') updateTruck(e, dt);
       else if (e.kind === 'target') updateTarget(e, dt);
+      else if (e.kind === 'heli') updateHeli(e, dt);
       else if (e.ai) updateAI(e, dt);
       else driveMech(e, dt, null);
       updateHeat(e, dt);
+      if (e.kind === 'mech') damageSmoke(e, dt);
       if (e.visA && G.t - e.visA < VIS_GRACE) e.lastKnown = { x: e.x, y: e.y, t: G.t };
     }
     if (!player || !player.alive || G.view !== 'pilot') setJetSound(false);
     separate(); updateProjs(dt); updateVisibility(dt); updateFx(dt);
-    if (G.mode === 'train') updateTraining(dt); else updateBattle(dt);
+    if (G.mode === 'train') updateTraining(dt); else { updateBattle(dt); updateSupport(dt); }
     let n = 0; if (player && player.alive) for (const e of ents) if (e.alive && e.team !== 'A' && e.kind === 'mech' && Math.hypot(e.x - player.x, e.y - player.y) < 260) n++;
     G.inten += (clamp(n / 4, 0, 1) - G.inten) * Math.min(1, dt * 1.5);
   }

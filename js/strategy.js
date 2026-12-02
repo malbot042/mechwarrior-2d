@@ -10,11 +10,12 @@ function startStrategy() {
   setupObjectiveState();
   const s = playerSpec();
   STRAT_ROSTER.forEach((c, i) => {
-    const spec = c === 'player' ? { chId: s.chId, cfg: s.cfg } : { chId: c, cfg: defaultConfig(chassisById(c)) };
+    const spec = c === 'player' ? { chId: s.chId, cfg: s.cfg, upg: true } : { chId: c, cfg: defaultConfig(chassisById(c)) };
     spec.name = 'LANZA-' + (i + 1); spec.sid = i + 1; spec.slot = i;
     const e = spawnUnit('A', spec, i, 6); e.ai.cmd = { type: 'hold', x: e.x, y: e.y };
   });
-  ENEMY_ROSTER[G.diffI].forEach((c, i) => spawnUnit('B', { chId: c, cfg: defaultConfig(chassisById(c)), name: ENEMY_NAMES[c] + ' ' + (i + 1), slot: i }, i, 6));
+  spawnSupport();
+  G.enemyRoster.slice(0, 6).forEach((c, i) => spawnUnit('B', { chId: c, cfg: defaultConfig(chassisById(c)), name: ENEMY_NAMES[c] + ' ' + (i + 1), slot: i }, i, 6));
   const fit = Math.min(W / (world.w * TS), H / (world.h * TS));
   const b = world.bases.A;
   G.strat = { phase: 'deploy', sel: new Set(units().map(u => u.sid)), cam: { x: b.x, y: b.y - 120, s: Math.max(fit, 0.42) }, paused: false, help: true, drag: null, box: null, pan: null, lastKey: null, lastKeyT: 0 };

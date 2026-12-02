@@ -88,12 +88,16 @@ const GL = { b: radial('90,200,255', .3), o: radial('255,140,40', .3), g: radial
 const SCORCH = radial('0,0,0', 0.4);
 
 // ---------- audio (sintetizado, sin ficheros) ----------
+// opciones persistentes: volumen general y de música (0-10), intensidad del CRT (0-10), minimapa
+const OPTS = Object.assign({ vol: 8, mus: 6, crt: 10, mini: true }, store.get('opts', {}));
+function saveOpts() { store.set('opts', OPTS); applyVolume(); }
 const AU = { ctx: null, on: store.get('sound', true), jetG: null, hitT: 0 };
+function applyVolume() { if (AU.master) AU.master.gain.value = AU.on ? 0.55 * OPTS.vol / 8 : 0; }
 function auInit() {
   if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; }
   const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
   const a = AU.ctx = new C();
-  AU.master = a.createGain(); AU.master.gain.value = AU.on ? 0.55 : 0; AU.master.connect(a.destination);
+  AU.master = a.createGain(); AU.master.gain.value = AU.on ? 0.55 * OPTS.vol / 8 : 0; AU.master.connect(a.destination);
   const comp = a.createDynamicsCompressor(); comp.connect(AU.master);
   AU.sfx = a.createGain(); AU.sfx.gain.value = 0.9; AU.sfx.connect(comp);
   AU.mus = a.createGain(); AU.mus.gain.value = 0.16; AU.mus.connect(comp);
@@ -134,7 +138,7 @@ const SFX = {
   lose() { [392, 330, 262, 196].forEach((f, i) => tn('square', f, f * 0.98, 0.22, 0.07, i * 0.16)); },
 };
 function setJetSound(on) { if (AU.jetG) AU.jetG.gain.setTargetAtTime(on ? 0.28 : 0, AU.ctx.currentTime, 0.04); }
-function toggleMute() { AU.on = !AU.on; store.set('sound', AU.on); if (AU.master) AU.master.gain.value = AU.on ? 0.55 : 0; }
+function toggleMute() { AU.on = !AU.on; store.set('sound', AU.on); applyVolume(); }
 // volumen según la distancia a la cámara
 function vol(x, y) {
   if (typeof G === 'undefined' || !G.cam) return 1;
@@ -192,6 +196,12 @@ scr.addEventListener('contextmenu', e => e.preventDefault());
 scr.addEventListener('wheel', e => { mouse.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
 addEventListener('blur', () => { mouse.down = mouse.rdown = mouse.mdown = false; for (const k in keys) keys[k] = false; if (typeof onBlur === 'function') onBlur(); });
 const K = k => !!(keys[k] || padKeys[k]);
+// teclas configurables (menú de opciones)
+const KEY_ACTIONS = [['up', 'ARRIBA', 'w'], ['down', 'ABAJO', 's'], ['left', 'IZQUIERDA', 'a'], ['right', 'DERECHA', 'd'], ['mg', 'AMETRALLADORA', 'j'], ['cannon', 'CAÑON', 'f'], ['missiles', 'MISILES', ' '],
+  ['jump', 'SALTO', 'shift'], ['lock', 'FIJAR BLANCO', 'q'], ['track', 'SEGUIMIENTO', 'r'], ['thermal', 'VISION TERMICA', 'v'], ['palette', 'PALETA CRT', 't'], ['eject', 'EYECCION', 'z'], ['minimap', 'MINIMAPA', 'b']];
+const KEYMAP = Object.assign(Object.fromEntries(KEY_ACTIONS.map(a => [a[0], a[2]])), store.get('keys', {}));
+const KA = a => K(KEYMAP[a]), PA = a => !!pressed[KEYMAP[a]];
+function keyName(k) { return ({ ' ': 'ESPACIO', shift: 'MAYUS', control: 'CTRL', alt: 'ALT', arrowup: 'FLECHA ARRIBA', arrowdown: 'FLECHA ABAJO', arrowleft: 'FLECHA IZQ', arrowright: 'FLECHA DER', enter: 'ENTER', tab: 'TAB', backspace: 'RETROCESO' })[k] || String(k).toUpperCase(); }
 
 // ---------- mando ----------
 let pad = null; const padKeys = {};
@@ -296,17 +306,17 @@ function post() {
   [[chR, '#f00'], [chG, '#0f0'], [chB, '#00f']].forEach(([cv, col]) => { const c = cv.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(game, 0, 0); c.globalCompositeOperation = 'multiply'; c.fillStyle = col; c.fillRect(0, 0, W, H); });
   dctx.globalCompositeOperation = 'source-over'; dctx.globalAlpha = 1; dctx.fillStyle = '#000'; dctx.fillRect(0, 0, cw, ch);
   dctx.imageSmoothingEnabled = false; dctx.globalCompositeOperation = 'lighter';
-  const o = Math.max(1, Math.round(SC * 0.35));
+  const crt = OPTS.crt / 10, o = crt > 0 ? Math.max(1, Math.round(SC * 0.35 * crt)) : 0;
   dctx.drawImage(chR, o, 0, cw, ch); dctx.drawImage(chG, 0, 0, cw, ch); dctx.drawImage(chB, -o, 0, cw, ch);
   bctx.globalCompositeOperation = 'copy'; if (FILTER_OK) bctx.filter = 'brightness(0.75) contrast(2.2) blur(2px)'; bctx.drawImage(game, 0, 0, W / 2, H / 2); if (FILTER_OK) bctx.filter = 'none';
-  dctx.imageSmoothingEnabled = true; dctx.globalAlpha = FILTER_OK ? 0.55 : 0.12; dctx.drawImage(bloomC, 0, 0, cw, ch);
+  dctx.imageSmoothingEnabled = true; dctx.globalAlpha = (FILTER_OK ? 0.55 : 0.12) * crt; if (crt > 0) dctx.drawImage(bloomC, 0, 0, cw, ch);
   dctx.globalAlpha = 1;
   // paleta monocroma (ámbar / fósforo verde): conserva la luminancia y aplica el tono
   if (tint) { dctx.globalCompositeOperation = 'color'; dctx.fillStyle = tint; dctx.fillRect(0, 0, cw, ch); }
   dctx.globalCompositeOperation = 'source-over';
-  dctx.drawImage(overlay, 0, 0);
+  dctx.globalAlpha = crt; dctx.drawImage(overlay, 0, 0); dctx.globalAlpha = 1;
   if ((crtFrame & 1) === 0) regenNoise();
-  dctx.globalAlpha = 0.045 + crtStatic; dctx.fillStyle = dctx.createPattern(noiseC, 'repeat'); dctx.fillRect(0, 0, cw, ch);
+  dctx.globalAlpha = 0.045 * crt + crtStatic; dctx.fillStyle = dctx.createPattern(noiseC, 'repeat'); dctx.fillRect(0, 0, cw, ch);
   const by = ((crtT * 0.18) % 1.4 - 0.2) * ch, gr = dctx.createLinearGradient(0, by, 0, by + ch * 0.18); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
   dctx.globalAlpha = 0.05; dctx.fillStyle = gr; dctx.fillRect(0, by, cw, ch * 0.18);
   dctx.globalAlpha = Math.random() * 0.025; dctx.fillStyle = '#fff'; dctx.fillRect(0, 0, cw, ch); dctx.globalAlpha = 1;

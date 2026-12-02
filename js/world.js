@@ -288,7 +288,7 @@ function miniColor(i) {
   if (v === T_B) { const k = 90 + world.ht[i] * 3; return [k, k, k + 6]; }
   if (v === T_R) return [110, 96, 84]; if (v === T_TR) return [30, 90, 34]; if (v === T_WA) return [40, 90, 140];
   if (v === T_RD) return [44, 44, 46]; if (v === T_PZ) return [100, 98, 92]; if (v === T_ST) return [80, 74, 66];
-  return p.mini;
+  return p.mini.map(v => v * 0.5 | 0);   // suelo oscuro: resaltan edificios, agua y unidades
 }
 function buildMini() {
   const w = world.w, h = world.h, id = world.mctx.createImageData(w, h), d = id.data;

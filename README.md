@@ -8,13 +8,14 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 
 ## Flujo
 
-**Menú → hangar → misión.** En el menú eliges modo (↑↓ + Enter, 1 / 2 / 3 o clic). En el hangar configuras el mech y la misión, y con Enter despliegas. Al terminar, Enter vuelve al hangar. Todo se guarda en el navegador.
+**Menú → hangar → misión.** En el menú eliges modo (↑↓ + Enter, 1 a 4 o clic) u OPCIONES (O). En el hangar configuras el mech y la misión, y con Enter despliegas. Al terminar, Enter vuelve al hangar. Todo se guarda en el navegador.
 
 | Modo | Descripción |
 |------|-------------|
-| **[1] ENTRENAMIENTO** | Práctica libre: dianas fijas y móviles, un tanque, lecciones y sin muerte. |
-| **[2] BATALLA 5 VS 5** | Tu escuadra contra otra: asalto, defensa, conquista o escolta de convoy. |
-| **[3] ESTRATEGIA 6 VS 6** | Diriges una compañía desde el mapa táctico y puedes pilotar cualquier mech. |
+| **[1] CAMPAÑA** | Sectores encadenados, cada vez más duros, con armería entre misiones y top 10 de récords. |
+| **[2] ENTRENAMIENTO** | Práctica libre: dianas fijas y móviles, un tanque, lecciones y sin muerte. |
+| **[3] BATALLA 5 VS 5** | Tu escuadra contra otra: asalto, defensa, conquista o escolta de convoy. |
+| **[4] ESTRATEGIA 6 VS 6** | Diriges una compañía desde el mapa táctico y puedes pilotar cualquier mech. |
 
 ## Controles
 
@@ -28,7 +29,7 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 | Flechas | Sin ratón: apuntar y disparar G1 |
 | Q / Tab · R | Fijar el enemigo visible más cercano (seguimiento) · seguimiento on/off; → / ← cambian de blanco |
 | Shift (mantener) | Propulsores de salto |
-| V · T | Visión térmica · paleta CRT (color / ámbar / fósforo verde) |
+| V · T · B | Visión térmica · paleta CRT (color / ámbar / fósforo verde) · minimapa on/off |
 | Rueda / + − | Zoom de cámara |
 | M · Esc / P | Sonido · pausa (H hangar, M menú) |
 | 1 · 2 · 3 · 4 | Batalla: seguidme · atacad mi blanco · al objetivo · libre acción |
@@ -77,6 +78,39 @@ Sólo se dispara con el torso encarado a la mira: la retícula es verde (*FUEGO*
   - Rodea obstáculos con A*, flanquea y salta cuando se atasca.
   - No dispara si un compañero se interpone.
 
+## Campaña
+
+Una serie de batallas en sectores: cada sector tiene mapa, hora y objetivo al azar (se ven en el hangar antes de desplegar). Con cada sector superado el enemigo apunta mejor, hace más daño, trae más mechs (hasta 7), más refuerzos y más vehículos de apoyo, y los puntos valen más. Si pierdes una misión, la campaña termina: si tu puntuación total entra en el **top 10**, escribes tus iniciales (como en XENO MARINE). Los récords se ven en el menú, alternando con los controles.
+
+## Créditos y armería
+
+Cada misión (batalla, estrategia o campaña) da **créditos**: por cada derribo tuyo, una parte por los de tu escuadra, y un premio por ganar (mayor en campaña). En el hangar, la fila **ARMERÍA** abre la tienda de mejoras permanentes para tu mech:
+
+| Mejora | Efecto por nivel | Niveles |
+|--------|------------------|---------|
+| Blindaje reforzado | +12 % de blindaje | 3 |
+| Ametralladora rápida | +12 % de cadencia | 3 |
+| Cañón de alto calibre | +15 % de daño | 3 |
+| Lanzadores ampliados | +1 misil por lanzador | 2 |
+| Cargadores de misiles | +3 andanadas | 3 |
+| Disipadores | +1,2 de disipación | 3 |
+| Servomotores | +6 % de velocidad | 3 |
+| Propulsores | +25 % de combustible de salto | 2 |
+
+Se aplican a tu mech en todos los modos (en estrategia, a la unidad 1).
+
+## En el campo
+
+- **Misiles limitados:** cada mech lleva 8 andanadas (más con la armería). El contador está en el panel de daños.
+- **Cajas:** los enemigos destruidos sueltan a veces una caja que dura 25 s: **reparación** (+30 % de blindaje en cada sección viva), **misiles** (+3 andanadas) o **refrigerante** (calor a cero y doble disipación 8 s). Sólo las recoge el jugador.
+- **Vehículos de apoyo enemigos:** tanques, **helicópteros** (vuelan por encima de los edificios y rodean a su blanco) y **torretas** fijas junto a su base y los puntos que defienden. Tanques y helicópteros vuelven cada minuto y medio si caen.
+- **Respuesta a los impactos:** retroceso del cañón, casquillos, marca en la retícula al acertar (roja al destruir) y humo y chispas en las secciones muy dañadas.
+- **Minimapa** del mapa entero en la esquina inferior derecha (B lo oculta), además del radar.
+
+## Opciones
+
+Desde el menú (O) o la pausa: volumen general y de música, intensidad del efecto CRT (0 lo quita), paleta, zoom, minimapa y **todas las teclas** reasignables (Enter sobre una acción y pulsa la nueva tecla).
+
 ## Batalla 5 vs 5
 
 | Objetivo | Victoria | Derrota |
@@ -116,7 +150,19 @@ js/modes.js     control del jugador, entrenamiento, reglas de batalla, órdenes 
 js/strategy.js  modo estrategia
 js/render.js    sprites cenitales, mundo, luz nocturna, visión térmica, HUD
 js/ui.js        menú, hangar, pausa, resultado
+js/meta.js      créditos y armería, campaña y récords, opciones y teclas
 js/main.js      bucle principal
 ```
 
 > Para que la dirección de GitHub Pages funcione, Pages debe estar activado en **Settings → Pages → Deploy from a branch → rama `main`, carpeta `/ (root)`**.
+
+## Pruebas
+
+Parámetros de URL para arrancar directamente (útiles para depurar o sacar capturas con un navegador sin interfaz):
+
+```
+index.html?demo=battle&obj=0&map=3&time=0     # batalla (obj 0-3, map 0-3, time 0-2, diff 0-2)
+index.html?demo=strat&combat=1&pilot=1        # estrategia, ya en combate y pilotando
+index.html?demo=battle&warp=1800              # simula 30 s antes de mostrar
+index.html?screen=hangar&mode=camp            # también armory y options
+```

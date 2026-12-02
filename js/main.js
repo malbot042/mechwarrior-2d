@@ -5,9 +5,9 @@
 function update(dt) {
   pollPad();
   G.t += dt; G.frame++; crtT += dt;
-  G.shake = Math.max(0, G.shake - dt * 22); G.hurt = Math.max(0, G.hurt - dt * 0.8); G.msgT -= dt;
-  if (pressed.m && G.state !== 'pause') toggleMute();
-  if (AU.mus) AU.mus.gain.value = G.state === 'play' ? 0.16 : 0.1;
+  G.shake = Math.max(0, G.shake - dt * 22); G.hitMark = Math.max(0, (G.hitMark || 0) - dt); G.hurt = Math.max(0, G.hurt - dt * 0.8); G.msgT -= dt;
+  if (pressed.m && !['pause', 'options', 'initials'].includes(G.state) && !(G.state === 'play' && KEYMAP.minimap === 'm')) toggleMute();
+  if (AU.mus) AU.mus.gain.value = (G.state === 'play' ? 0.16 : 0.1) * OPTS.mus / 6;
   switch (G.state) {
     case 'menu': updateMenu(); break;
     case 'hangar': updateHangar(); break;
@@ -16,6 +16,9 @@ function update(dt) {
       updateMission(dt); break;
     case 'pause': updatePause(); break;
     case 'result': updateResult(dt); break;
+    case 'options': updateOptions(); break;
+    case 'armory': updateArmory(); break;
+    case 'initials': updateInitials(); break;
   }
 }
 function drawCursor() {
@@ -29,21 +32,39 @@ function render() {
   crtStatic = 0;
   if (G.state === 'menu') { drawTitleBG(); ui(drawMenu); drawCursor(); }
   else if (G.state === 'hangar') { drawTitleBG(); ui(drawHangar); drawCursor(); }
+  else if (G.state === 'armory') { drawTitleBG(); ui(drawArmory); drawCursor(); }
+  else if (G.state === 'initials') { drawTitleBG(); ui(drawInitials); drawCursor(); }
+  else if (G.state === 'options' && G.optFrom !== 'pause') { drawTitleBG(); ui(drawOptions); drawCursor(); }
   else {
     if (G.view === 'map' && G.strat) drawStrategyMap(); else { drawWorld(); drawHUD(); }
     if (G.state === 'pause') { ui(drawPause); drawCursor(); }
+    if (G.state === 'options') { ui(drawOptions); drawCursor(); }
     if (G.state === 'result') { ui(drawResult); drawCursor(); }
   }
   if (TOUCH && innerHeight > innerWidth * 1.05) { ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.fillRect(0, 0, W, H); text('GIRA EL MOVIL', W / 2, H / 2 - 10, '#ffd23a', 3, 'center'); text('SE JUEGA EN HORIZONTAL', W / 2, H / 2 + 14, '#c8d0c0', 1, 'center'); }
 }
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = clamp((now - last) / 1000, 0, 0.05); last = now;   // el primer fotograma puede llegar con marca anterior
   try { update(dt); render(); post(); }
   catch (err) { console.error(err); }
   pressed = {}; mouse.wheel = 0; mouse.moved = 0;
   requestAnimationFrame(frame);
 }
+// arranque directo para pruebas: index.html?demo=battle&obj=1&map=3&time=2&combat=1&thermal=1  ·  ?screen=hangar|armory|options
+(function demo() {
+  if (typeof location === 'undefined') return;
+  const q = new URLSearchParams(location.search), num = (k, f) => { if (q.has(k)) G[f] = +q.get(k); };
+  num('map', 'mapI'); num('time', 'timeI'); num('obj', 'objI'); num('diff', 'diffI');
+  const scr = q.get('screen'); if (scr === 'hangar' || scr === 'armory' || scr === 'options' || scr === 'menu') { const i = MODES.findIndex(x => x.id === q.get('mode')); if (i >= 0) G.modeI = i; G.state = scr; if (scr === 'options') G.optFrom = 'menu'; return; }
+  const i = MODES.findIndex(x => x.id === q.get('demo')); if (i < 0) return;
+  G.modeI = i; startMission();
+  if (q.get('combat') && G.strat) beginCombat();
+  if (q.get('pilot') && G.strat) pilot(units()[0]);
+  if (q.get('thermal')) G.thermal = true;
+  for (let i = 0, n = +(q.get('warp') || 0); i < n && G.state === 'play'; i++) { update(1 / 60); pressed = {}; mouse.moved = 0; }
+  if (q.get('dbg')) setInterval(() => { const p = player; document.title = p ? JSON.stringify({ spd: p.spd, vx: p.vx, vy: p.vy, x: p.x, y: p.y, z: p.z, h: p.h, ta: p.ta, air: p.air, mx: mouse.x, my: mouse.y }) : 'no player'; }, 300);
+})();
 requestAnimationFrame(frame);
 // acceso para depuración desde la consola
 window.__MW = { G, get ents() { return ents; }, get player() { return player; }, get world() { return world; }, startMission, update, render };
