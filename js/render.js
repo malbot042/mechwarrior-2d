@@ -82,6 +82,33 @@ function drawHeli(e, x, y, opt = {}) {
   if (!opt.dead) { ctx.strokeStyle = opt.sil || 'rgba(200,200,190,0.55)'; ctx.lineWidth = 1; const a = e.phase; for (let i = 0; i < 2; i++) { const b = a + i * Math.PI / 2; ctx.beginPath(); ctx.moveTo(1 - Math.cos(b) * 11, -Math.sin(b) * 11); ctx.lineTo(1 + Math.cos(b) * 11, Math.sin(b) * 11); ctx.stroke(); } }
   ctx.restore();
 }
+// escuadra de infantería: hasta 4 soldados (desaparecen según pierde salud)
+const INF_F = [[3, 0], [-1, -3.5], [-1, 3.5], [-5, 0]];
+function drawInf(e, x, y, opt = {}) {
+  const n = opt.n != null ? opt.n : Math.max(1, Math.ceil(e.hp / e.maxHp * 4 - 0.01)), tc = TEAMCOL[e.team] || TEAMCOL.A, fl = e.flash > 0;
+  const col = c => opt.sil || (fl ? '#fff' : c), c = Math.cos(e.h), s = Math.sin(e.h), ca = Math.cos(e.ta), sa = Math.sin(e.ta), k = opt.k || 1;
+  for (let i = 0; i < n; i++) {
+    const b = e.spd > 2 ? Math.sin((e.phase || 0) * 2 + i * 1.7) * 0.7 : 0, fx = (INF_F[i][0] + b) * k, fy = INF_F[i][1] * k;
+    const sx = Math.round(x + c * fx - s * fy), sy = Math.round(y + s * fx + c * fy);
+    ctx.fillStyle = col('#1a1a14'); ctx.fillRect(sx + Math.round(ca * 2 * k), sy + Math.round(sa * 2 * k), k, k); ctx.fillRect(sx + Math.round(ca * 3 * k), sy + Math.round(sa * 3 * k), k, k);
+    ctx.fillStyle = col('#000'); ctx.fillRect(sx - k, sy - k, 3 * k, 3 * k);
+    ctx.fillStyle = col('#5a6040'); ctx.fillRect(sx - k + (k > 1 ? 1 : 0), sy - k + (k > 1 ? 1 : 0), 2 * k, 2 * k);
+    ctx.fillStyle = col(tc.lt); ctx.fillRect(sx, sy, k, k);
+  }
+}
+// avión: ala delta, se inclina al girar
+function drawPlane(e, x, y, opt = {}) {
+  const fl = e.flash > 0, col = c => opt.sil || (fl ? '#fff' : opt.dead ? shade(c, -0.6) : c), tc = TEAMCOL[e.team] || TEAMCOL.A, k = opt.k || 1.15;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(e.h); ctx.scale(k, k * (1 - Math.abs(e.bank || 0) * 0.25));
+  const poly = (pts, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.fill(); };
+  poly([[11, 0], [-5, -10], [-8, -10], [-6, -3], [-10, -5], [-10, 5], [-6, 3], [-8, 10], [-5, 10]], col('#000'));
+  poly([[9, 0], [-5, -9], [-7, -9], [-5, -2], [-9, -4], [-9, 4], [-5, 2], [-7, 9], [-5, 9]], col('#62685e'));
+  ctx.fillStyle = col('#7a8076'); ctx.fillRect(-8, -1.5, 16, 3);
+  ctx.fillStyle = col(tc.acc); ctx.fillRect(-7, -9, 2, 2); ctx.fillRect(-7, 7, 2, 2);
+  ctx.fillStyle = col('#8ad0ff'); ctx.fillRect(3, -1, 3, 2);
+  if (!opt.dead && !opt.sil && (e.thr || 0) > 0.8) { ctx.fillStyle = (G.t * 20 | 0) % 2 ? '#ffd040' : '#ff7a20'; ctx.fillRect(-11, -1, 2, 2); }
+  ctx.restore();
+}
 function drawPickup(p) {
   if (p.ttl < 4 && (G.t * 8 | 0) % 2) return;
   const x = Math.round(p.x), y = Math.round(p.y - 2 + Math.sin(p.t * 4) * 1.5), c = PICK_INFO[p.type][1];
@@ -117,6 +144,8 @@ function drawEnt(e, opt = {}) {
   else if (e.kind === 'truck') drawTruck(e, e.x, e.y, opt);
   else if (e.kind === 'turret') drawTurret(e, e.x, e.y, opt);
   else if (e.kind === 'heli') drawHeli(e, e.x, e.y - 6, opt);
+  else if (e.kind === 'plane') drawPlane(e, e.x, e.y - 10, opt);
+  else if (e.kind === 'inf') drawInf(e, e.x, e.y, opt);
   else drawTargetEnt(e, e.x, e.y, opt);
 }
 function drawShadow(e) {
@@ -151,13 +180,13 @@ function drawWorld() {
   drawObjectivesWorld();
   for (const p of pickups) drawPickup(p);
   // restos
-  for (const w of wrecks) { if (w.kind === 'mech') drawMech({ ch: w.ch, cfg: w.cfg, team: w.team, h: w.h, ta: w.ta, armor: w.armor, phase: 0 }, w.x, w.y, 0.95, { dead: true }); else if (w.kind === 'tank') drawTank({ team: w.team, h: w.h, ta: w.ta }, w.x, w.y, { dead: true }); else if (w.kind === 'turret') drawTurret({ team: w.team, ta: w.ta }, w.x, w.y, { dead: true }); else if (w.kind === 'heli') drawHeli({ team: w.team, h: w.h }, w.x, w.y, { dead: true }); else drawTruck({ h: w.h }, w.x, w.y, { dead: true }); if (w.t < w.burn) LIT.push({ x: w.x, y: w.y, r: 26, i: 0.5, c: 'o', ci: 0.18 * (1 - w.t / w.burn) }); }
+  for (const w of wrecks) { if (w.kind === 'mech') drawMech({ ch: w.ch, cfg: w.cfg, team: w.team, h: w.h, ta: w.ta, armor: w.armor, phase: 0 }, w.x, w.y, 0.95, { dead: true }); else if (w.kind === 'tank') drawTank({ team: w.team, h: w.h, ta: w.ta }, w.x, w.y, { dead: true }); else if (w.kind === 'turret') drawTurret({ team: w.team, ta: w.ta }, w.x, w.y, { dead: true }); else if (w.kind === 'heli') drawHeli({ team: w.team, h: w.h }, w.x, w.y, { dead: true }); else if (w.kind === 'plane') drawPlane({ team: w.team, h: w.h }, w.x, w.y, { dead: true, k: 1 }); else drawTruck({ h: w.h }, w.x, w.y, { dead: true }); if (w.t < w.burn) LIT.push({ x: w.x, y: w.y, r: 26, i: 0.5, c: 'o', ci: 0.18 * (1 - w.t / w.burn) }); }
   // sombras y vehículos
   const vis = ents.filter(e => e.alive && shouldDraw(e) && e.x > cx - 40 && e.x < cx + W + 40 && e.y > cy - 40 && e.y < cy + H + 40).sort((a, b) => (a.z || 0) - (b.z || 0));
   for (const e of vis) drawShadow(e);
   for (const e of vis) {
     drawEnt(e);
-    if (e.kind === 'mech' && e.team === 'A' && !e.isPlayer) { const k = 1 + (e.z || 0) / 70; ctx.fillStyle = '#5aa0ff'; const yy = Math.round(e.y - e.r * 1.4 * k - 4); ctx.fillRect(Math.round(e.x) - 2, yy, 5, 1); ctx.fillRect(Math.round(e.x) - 1, yy + 1, 3, 1); ctx.fillRect(Math.round(e.x), yy + 2, 1, 1); if (G.mode === 'strat') text('' + e.sid, e.x + 5, yy - 2, '#8ac8ff', 1, 'left'); }
+    if ((e.kind === 'mech' || e.sid) && e.team === 'A' && !e.isPlayer) { const k = 1 + (e.z || 0) / 70; ctx.fillStyle = '#5aa0ff'; const yy = Math.round(e.y - e.r * 1.4 * k - 4); ctx.fillRect(Math.round(e.x) - 2, yy, 5, 1); ctx.fillRect(Math.round(e.x) - 1, yy + 1, 3, 1); ctx.fillRect(Math.round(e.x), yy + 2, 1, 1); if (G.mode === 'strat') text('' + e.sid, e.x + 5, yy - 2, '#8ac8ff', 1, 'left'); }
     if (e.isPlayer) { ctx.strokeStyle = 'rgba(125,255,58,0.35)'; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 1.45, 0, 6.283); ctx.stroke(); }
   }
   // contactos de radar no visibles (recuadro punteado)
@@ -214,7 +243,7 @@ function drawWorld() {
   for (const p of popups) { ctx.globalAlpha = clamp(p.life * 2, 0, 1); text(p.txt, p.x - cx, p.y - cy, p.c, 1, 'center'); }
   ctx.globalAlpha = 1;
   if (G.hurt > 0) { ctx.fillStyle = `rgba(255,0,0,${G.hurt})`; ctx.fillRect(0, 0, W, H); }
-  if (player && player.alive && player.armor.CT / player.maxArmor.CT < 0.3) { const a = 0.12 + Math.sin(G.t * 6) * 0.08; ctx.fillStyle = `rgba(200,0,0,${a})`; ctx.fillRect(0, 0, W, 4); ctx.fillRect(0, H - 4, W, 4); ctx.fillRect(0, 0, 4, H); ctx.fillRect(W - 4, 0, 4, H); }
+  if (player && player.alive && (player.kind === 'mech' ? player.armor.CT / player.maxArmor.CT : player.hp / player.maxHp) < 0.3) { const a = 0.12 + Math.sin(G.t * 6) * 0.08; ctx.fillStyle = `rgba(200,0,0,${a})`; ctx.fillRect(0, 0, W, 4); ctx.fillRect(0, H - 4, W, 4); ctx.fillRect(0, 0, 4, H); ctx.fillRect(W - 4, 0, 4, H); }
   return { cx, cy };
 }
 function drawThermal(cx, cy, vis) {
@@ -286,7 +315,7 @@ function drawMissionBar() {
   const o = OBJECTIVES[G.objI], left = G.timeLimit - G.missionT;
   box(W / 2 - 96, 2, 192, 26);
   text(o.name, W / 2 - 92, 5, '#ffd23a'); text(fmtT(left), W / 2 + 92, 5, left < 30 && (G.t * 2 | 0) % 2 ? '#ff3a3a' : '#e8f0d0', 1, 'right');
-  const aliveA = ents.filter(e => e.alive && e.team === 'A' && e.kind === 'mech').length, aliveB = ents.filter(e => e.alive && e.team === 'B' && e.kind === 'mech').length;
+  const aliveA = ents.filter(e => e.alive && e.team === 'A' && e.spec).length, aliveB = ents.filter(e => e.alive && e.team === 'B' && e.spec).length;
   text('REF ' + G.tickets.A + ' · ' + aliveA, W / 2 - 92, 21, '#8ac8ff'); text(aliveB + ' · ' + G.tickets.B + ' REF', W / 2 + 92, 21, '#ff9a80', 1, 'right');
   if (G.cap) { const c = G.cap.contested ? ((G.t * 4 | 0) % 2 ? '#ff9a2a' : '#7a4a10') : G.objId === 'asalto' ? '#5aa0ff' : '#ff5a3a'; bar(W / 2 - 40, 13, 80, 5, G.cap.prog, c, '#1a1a1a'); text(G.cap.contested ? 'DISPUTADO' : 'ALFA ' + Math.round(G.cap.prog * 100) + '%', W / 2, 20, c, 1, 'center'); }
   if (G.cq) { world.points.forEach((p, i) => { const x = W / 2 - 30 + i * 22, ow = G.cq.owner[i], c = ow === 'A' ? '#5aa0ff' : ow === 'B' ? '#ff5a3a' : '#8a8a8a'; ctx.fillStyle = c; ctx.fillRect(x, 12, 16, 8); ctx.fillStyle = '#000'; ctx.fillRect(x + 1, 13, 14, 6); text(p.name[0], x + 8, 13, c, 1, 'center', null); }); text('' + G.cq.score.A, W / 2 - 40, 13, '#8ac8ff', 1, 'right'); text('' + G.cq.score.B, W / 2 + 40, 13, '#ff9a80'); }
@@ -321,6 +350,25 @@ function drawDoll(x, y) {
   const ms = Math.floor(p.msl); text('MISILES ' + ms + '/' + p.mslMax, x + 4, y + 89, ms > 0 ? '#ff9a2a' : ((G.t * 3 | 0) % 2 ? '#ff3a3a' : '#5a2a1a'));
   if (p.coolT > 0) text('FRIO', x + 54, y + 63, '#7fe6ff', 1, 'right');
 }
+// estado de un vehículo pilotado (en lugar del esquema de daños del mech)
+function drawVehStatus(x, y) {
+  const p = player, f = p.hp / p.maxHp, v = VEH[p.kind];
+  box(x, y, 58, 100);
+  text(v.name, x + 29, y + 4, '#7fe6ff', 1, 'center');
+  ctx.save(); ctx.beginPath(); ctx.rect(x + 2, y + 10, 54, 30); ctx.clip();
+  const pv = { ...p, h: -Math.PI / 2, ta: -Math.PI / 2 + (p.ta - p.h), flash: 0, bank: 0 };
+  ctx.save(); ctx.translate(x + 29, y + 25);
+  if (p.kind === 'inf') drawInf(pv, 0, 1, { k: 2 }); else if (p.kind === 'plane') drawPlane(pv, 0, 0, { k: 1.25 }); else if (p.kind === 'heli') drawHeli(pv, 0, 0); else { ctx.scale(1.6, 1.6); drawTank(pv, 0, 0); }
+  ctx.restore(); ctx.restore();
+  text('BLINDAJE ' + Math.round(f * 100) + '%', x + 4, y + 42, secCol(f)); bar(x + 4, y + 49, 50, 4, f, secCol(f), '#200');
+  text(Math.round(Math.abs(p.spd) / SPD * 4.5) + ' KPH', x + 4, y + 57, '#a8c0a8');
+  if (p.fly) text('ALT ' + Math.round(p.z) + 'M', x + 4, y + 65, '#7fe6ff');
+  else if (p.kind === 'tank' && p.spd < -1) text('MARCHA ATRAS', x + 4, y + 65, '#ffd23a');
+  else if (p.inTrees && p.kind === 'inf') text('A CUBIERTO', x + 4, y + 65, '#7dff3a');
+  if (p.kind === 'plane') { text('MOTOR', x + 4, y + 73, '#7fe6ff'); bar(x + 28, y + 74, 26, 3, p.thr, p.thr > 0.8 ? '#ffd040' : '#7fe6ff', '#0a2030'); }
+  const SH = { atr: 'COHETES', hmsl: 'MISILES', bomb: 'BOMBAS', pmsl: 'MISILES' };
+  let yy = y + 82; for (const w of p.weapons) if (w.ammoMax) { text(SH[w.key] || w.def.name.slice(0, 8), x + 4, yy, w.ammo ? '#ff9a2a' : '#ff3a3a'); text('' + w.ammo, x + 54, yy, '#fff', 1, 'right'); yy += 8; }
+}
 function drawWeapons(x, y) {
   const p = player, ws = [...p.weapons].sort((a, b) => a.g - b.g);
   box(x, y, 132, ws.length * 8 + 6);
@@ -328,8 +376,9 @@ function drawWeapons(x, y) {
     const yy = y + 3 + i * 8, ok = mountOk(p, w), rd = w.cd <= 0, far = G.hover && Math.hypot(G.hover.x - p.x, G.hover.y - p.y) > w.def.range * PXM && !(G.track && G.lock !== G.hover);
     const tgt = (G.track && G.lock) || G.hover, tooFar = tgt && Math.hypot(tgt.x - p.x, tgt.y - p.y) > w.def.range * PXM;
     const c = !ok ? '#4a2a2a' : tooFar ? '#8a6a3a' : rd ? '#7dff3a' : '#5a8a5a';
-    text('G' + (w.g + 1), x + 3, yy, ['#7dff3a', '#ffd23a', '#ff9a2a'][w.g]); text(w.def.name, x + 15, yy, c);
+    text('G' + (w.g + 1), x + 3, yy, ['#7dff3a', '#ffd23a', '#ff9a2a'][w.g]); text(w.def.name + (w.ammoMax ? ' ' + w.ammo : ''), x + 15, yy, w.ammo === 0 ? '#4a2a2a' : c);
     if (!ok) text('DESTRUIDA', x + 129, yy, '#ff3a3a', 1, 'right');
+    else if (w.ammo === 0) text('VACIO', x + 129, yy, '#ff3a3a', 1, 'right');
     else if (tooFar) text('LEJOS', x + 129, yy, '#c08a3a', 1, 'right');
     else bar(x + 92, yy + 1, 36, 3, 1 - Math.max(0, w.cd) / w.def.cd, rd ? '#7dff3a' : '#3a6a3a', '#102010');
   });
@@ -341,14 +390,14 @@ function drawReticle() {
   // línea de apuntado del torso
   const sx = p.x - G.cam.x, sy = p.y - G.cam.y, L = Math.min(Math.hypot(ax - sx, ay - sy), p.maxRange || 160);
   ctx.strokeStyle = col; ctx.globalAlpha = 0.4; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(sx + Math.cos(p.ta) * p.r * 1.3, sy + Math.sin(p.ta) * p.r * 1.3); ctx.lineTo(sx + Math.cos(p.ta) * L, sy + Math.sin(p.ta) * L); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
-  if (p.air) { const vx = p.vx, vy = p.vy, t = (p.vz + Math.sqrt(Math.max(0, p.vz * p.vz + 2 * GRAV * (p.z - 0)))) / GRAV; const lx = sx + vx * t, ly = sy + vy * t; ctx.strokeStyle = '#7fe6ff'; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(lx, ly); ctx.stroke(); ctx.setLineDash([]); ctx.strokeRect(Math.round(lx) - 3.5, Math.round(ly) - 3.5, 7, 7); }
+  if (p.air && p.kind === 'mech') { const vx = p.vx, vy = p.vy, t = (p.vz + Math.sqrt(Math.max(0, p.vz * p.vz + 2 * GRAV * (p.z - 0)))) / GRAV; const lx = sx + vx * t, ly = sy + vy * t; ctx.strokeStyle = '#7fe6ff'; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(lx, ly); ctx.stroke(); ctx.setLineDash([]); ctx.strokeRect(Math.round(lx) - 3.5, Math.round(ly) - 3.5, 7, 7); }
   const tgt = (G.track && G.lock) || G.hover;
   if (tgt && tgt.alive) {
     const tx = Math.round(tgt.x - G.cam.x), ty = Math.round(tgt.y - G.cam.y), r = Math.round(tgt.r * 1.5), c2 = G.track ? '#ff3a3a' : '#ffd23a';
     ctx.fillStyle = c2; for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.fillRect(tx + dx * r - (dx > 0 ? 3 : 0), ty + dy * r, 4, 1); ctx.fillRect(tx + dx * r, ty + dy * r - (dy > 0 ? 3 : 0), 1, 4); }
     const d = Math.round(Math.hypot(tgt.x - p.x, tgt.y - p.y) / PXM);
     text(tgt.name, tx, ty - r - 9, c2, 1, 'center'); text(d + 'M', tx, ty + r + 3, c2, 1, 'center');
-    const hp = tgt.kind === 'mech' ? armorFrac(tgt) : tgt.hp / tgt.maxHp; bar(tx - 12, ty + r + 10, 24, 2, hp, '#ff5a3a', '#300');
+    const hp = hpFrac(tgt); bar(tx - 12, ty + r + 10, 24, 2, hp, '#ff5a3a', '#300');
     if (G.track) text('SEGUIMIENTO', tx, ty + r + 15, '#ff3a3a', 1, 'center');
   }
   if (TOUCH && aimMode === 'touch' && !TCH.fire) return;
@@ -380,17 +429,16 @@ function drawSidePanel(x, y) {
     L.forEach((l, i) => text((l.done ? '* ' : '- ') + l.n, x + 3, y + 11 + i * 7, l.done ? '#3aff6a' : '#a8c0a8'));
     return;
   }
-  const list = ents.filter(e => e.team === 'A' && e.kind === 'mech' && !e.isPlayer && (G.mode === 'strat' ? e.sid : true));
-  const allyNames = G.mode === 'strat' ? [1, 2, 3, 4, 5, 6] : null;
-  box(x, y, 136, 12 + (G.mode === 'strat' ? 6 : 4) * 7 + 2);
+  const allyNames = G.mode === 'strat' ? STRAT_ROSTER.map((_, i) => i + 1) : null;
+  box(x, y, 136, 12 + (G.mode === 'strat' ? STRAT_N : 4) * 7 + 2);
   if (G.mode === 'battle') { const names = { follow: 'SEGUIDME', attack: 'ATACAD MI BLANCO', objective: G.objId === 'escolta' ? 'PROTEGED CONVOY' : 'AL OBJETIVO', free: 'LIBRE ACCION' }; text('ESCUADRA: ' + names[G.squadOrder], x + 3, y + 3, '#7fe6ff'); }
   else text('COMPAÑIA · ENTER: MAPA', x + 3, y + 3, '#7fe6ff');
   const rows = G.mode === 'strat' ? allyNames.map(sid => ({ sid, u: ents.find(e => e.alive && e.team === 'A' && e.sid === sid) })) : [2, 3, 4, 5].map(n => ({ name: 'LANZA-' + n, u: ents.find(e => e.alive && e.team === 'A' && e.name === 'LANZA-' + n) }));
   rows.forEach((r, i) => {
-    const yy = y + 11 + i * 7, nm = r.u ? r.u.name : (r.name || 'LANZA-' + r.sid);
+    const yy = y + 11 + i * 7, rs0 = G.respawns.find(q => q.team === 'A' && q.spec.sid === r.sid), nm = r.u ? r.u.name : (r.name || (rs0 ? rs0.spec.name : 'UNIDAD-' + r.sid));
     if (r.u && r.u.isPlayer) { text(nm + ' (TU)', x + 3, yy, '#7dff3a'); return; }
     if (!r.u) { const rs = G.respawns.find(q => q.team === 'A' && (q.spec.name === nm)); text(nm, x + 3, yy, '#7a5a5a'); text(rs ? 'REFUERZO ' + Math.ceil(rs.t - G.missionT) + 'S' : 'EYECTADO', x + 133, yy, '#ff5a3a', 1, 'right'); return; }
-    text(nm, x + 3, yy, '#a8c0a8'); bar(x + 46, yy + 1, 22, 3, armorFrac(r.u), '#7dff3a', '#200'); text(r.u.ai ? r.u.ai.status : '', x + 133, yy, '#8ac8ff', 1, 'right');
+    text(nm, x + 3, yy, '#a8c0a8'); bar(x + 58, yy + 1, 22, 3, hpFrac(r.u), '#7dff3a', '#200'); text(r.u.ai ? r.u.ai.status : '', x + 133, yy, '#8ac8ff', 1, 'right');
   });
 }
 function drawHUD() {
@@ -400,7 +448,7 @@ function drawHUD() {
     if (G.mode === 'battle') { const r = G.respawns.find(q => q.spec.isPlayer); text(r ? 'EYECTADO · NUEVO MECH EN ' + Math.ceil(r.t - G.missionT) + 'S' : 'SIN REFUERZOS', W / 2, H / 2 + 30, '#ff6a3a', 1, 'center'); }
     drawMsg(); return;
   }
-  drawDoll(4, 4); drawRadar(); drawSidePanel(W - 140, 86);
+  if (p.kind === 'mech') drawDoll(4, 4); else drawVehStatus(4, 4); drawRadar(); drawSidePanel(W - 140, 86);
   drawWeapons(4, H - p.weapons.length * 8 - 10);
   if (G.mode !== 'train') { for (const q of world.points) edgeMarker(q.x, q.y, q.name, capColor(q)); if (world.extract) edgeMarker(world.extract.x, world.extract.y, 'EXTRACCION', '#6dff4a'); const lead = G.trucks.find(t => t.alive && !t.done); if (lead) edgeMarker(lead.x, lead.y, 'CONVOY', '#8ac8ff'); }
   if (G.track && G.lock) edgeMarker(G.lock.x, G.lock.y, 'BLANCO', '#ff3a3a');

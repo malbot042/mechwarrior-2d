@@ -1,7 +1,7 @@
 'use strict';
 // =====================================================================
 //  Control del jugador, entrenamiento y reglas de batalla
-//  (batalla 5 vs 5 y estrategia 6 vs 6 comparten objetivos y refuerzos)
+//  (batalla 5 vs 5 y estrategia comparten objetivos y refuerzos)
 // =====================================================================
 const CAP_R = 48;            // radio de un punto de captura (96 m)
 const ALLY_ROSTER = ['centinela', 'halcon', 'titan', 'centinela'];
@@ -22,13 +22,16 @@ function cycleTarget(d) {
   const i = v.indexOf(G.lock); G.lock = v[(i + d + v.length) % v.length]; G.track = true; SFX.lock();
 }
 function fireGroup(p, g, tgt, ax, ay) {
-  let n = 0;
-  if (g === 2 && p.msl < 0.5) { if (PA('missiles') || pressed.e || pressed.l) { msg('SIN MISILES', '#ff6a3a', 1); SFX.deny(); } return; }
+  let n = 0, empty = false;
+  const tap = PA('missiles') || pressed.e || pressed.l || pressed.lmb || pressed.rmb || PA('cannon') || PA('mg');
+  if (g === 2 && p.kind === 'mech' && p.msl < 0.5) { if (tap) { msg('SIN MISILES', '#ff6a3a', 1); SFX.deny(); } return; }
   for (const w of p.weapons) {
     if (w.g !== g || w.cd > 0 || !mountOk(p, w)) continue;
-    if (tgt && Math.hypot(tgt.x - p.x, tgt.y - p.y) > w.def.range * PXM) continue;
-    fireWeapon(p, w, tgt, ax, ay, 0); n++;
+    if (w.ammo === 0) { empty = true; continue; }
+    if (tgt && w.def.type !== 'bomb' && Math.hypot(tgt.x - p.x, tgt.y - p.y) > w.def.range * PXM) continue;
+    fireWeapon(p, w, w.def.type === 'bomb' ? null : tgt, ax, ay, 0); n++;
   }
+  if (!n && empty && tap) { msg('SIN MUNICION', '#ff6a3a', 1); SFX.deny(); }
   if (n) lesson('g' + (g + 1));
 }
 function updatePlayer(dt) {
@@ -59,17 +62,39 @@ function updatePlayer(dt) {
   if (tgt && tgt !== G.hover) G.hoverT = G.t;
   G.hover = tgt; G.aimX = ax; G.aimY = ay;
   const aimA = Math.atan2(ay - p.y, ax - p.x);
-  // piernas: WASD en ejes de pantalla; parado y fuera del arco, giran hacia la mira
-  let legW = want, mag = mm;
-  if (want == null && Math.abs(wrap(aimA - p.h)) > TORSO_LIMIT * 0.85) { legW = aimA; mag = 0.01; }
-  p.jet = KA('jump') || TCH.jet;
   const h0 = p.h;
-  driveMech(p, dt, legW, mag);
-  aimTorso(p, dt, aimA);
-  setJetSound(p.jetVis);
+  let gunTgt = tgt, gx = ax, gy = ay;
+  if (p.kind === 'mech') {
+    // piernas: WASD en ejes de pantalla; parado y fuera del arco, giran hacia la mira
+    let legW = want, mag = mm;
+    if (want == null && Math.abs(wrap(aimA - p.h)) > TORSO_LIMIT * 0.85) { legW = aimA; mag = 0.01; }
+    p.jet = KA('jump') || TCH.jet;
+    driveMech(p, dt, legW, mag);
+    aimTorso(p, dt, aimA);
+    setJetSound(p.jetVis);
+  } else if (p.kind === 'heli') {
+    // helicóptero: WASD lo desplaza en cualquier dirección, el morro mira a la mira
+    const s = want != null ? p.maxSpd * mm : 0;
+    flyHeli(p, dt, want != null ? Math.cos(want) * s : 0, want != null ? Math.sin(want) * s : 0, aimA);
+    aimTorso(p, dt, aimA);
+  } else if (p.kind === 'plane') {
+    // avión: vuela hacia la mira; W acelera y S frena (con mando o táctil, el stick dirige)
+    const mouseFly = aimMode === 'mouse' || G.track;
+    const mdx = mouse.x - W / 2, mdy = mouse.y - H / 2;   // dirección del ratón respecto al centro de la pantalla (no depende del retraso de la cámara)
+    const dir = mouseFly ? (G.track ? aimA : Math.hypot(mdx, mdy) > 18 ? Math.atan2(mdy, mdx) : p.h) : (want != null ? want : p.h);
+    const thr = mouseFly ? (KA('up') ? 1 : KA('down') ? 0 : 0.5) : (want != null ? 0.5 + mm * 0.5 : 0.4);
+    flyPlane(p, dt, dir, KA('jump') ? 1 : thr);
+    // los cañones disparan hacia delante; el blanco sólo cuenta si está en el morro
+    const inNose = o => o && Math.abs(wrap(Math.atan2(o.y - p.y, o.x - p.x) - p.h)) < 0.3;
+    if (!inNose(tgt)) { gunTgt = null; gx = p.x + Math.cos(p.h) * 120; gy = p.y + Math.sin(p.h) * 120; }
+  } else {
+    // infantería y tanques: WASD mueve, la torreta (o los fusiles) apunta a la mira
+    driveMech(p, dt, want, mm);
+    aimTorso(p, dt, aimA);
+  }
   // lecciones de movimiento
-  if (G.mode === 'train') { G.walked += Math.hypot(p.vx, p.vy) * dt; G.turned += Math.abs(wrap(p.h - h0)); if (G.walked > 60) lesson('walk'); if (G.turned > 2.6) lesson('turn'); if (Math.abs(wrap(p.ta - p.h)) > 0.8) lesson('torso'); if (p.z > 8) lesson('jump'); if (p.heat > 70) lesson('heat'); if (p.inWater) lesson('water'); }
-  const off = Math.abs(wrap(aimA - p.ta)), outArc = Math.abs(wrap(aimA - p.h)) > TORSO_LIMIT + FIRE_ARC * 0.5;
+  if (G.mode === 'train') { G.walked += Math.hypot(p.vx, p.vy) * dt; G.turned += Math.abs(wrap(p.h - h0)); if (G.walked > 60) lesson('walk'); if (G.turned > 2.6) lesson('turn'); if (Math.abs(wrap(p.ta - p.h)) > 0.8) lesson('torso'); if (p.kind === 'mech' && p.z > 8) lesson('jump'); if (p.heat > 70) lesson('heat'); if (p.inWater) lesson('water'); }
+  const off = p.kind === 'plane' ? 0 : Math.abs(wrap(aimA - p.ta)), outArc = p.kind === 'mech' && Math.abs(wrap(aimA - p.h)) > TORSO_LIMIT + FIRE_ARC * 0.5;
   G.fireState = p.shutdown > 0 ? 'OFF' : outArc ? 'ARC' : off > FIRE_ARC ? 'TURNING' : tgt ? 'READY' : 'FREE';
   if (p.shutdown > 0) return;
   const g1 = (mouse.down && !TOUCH) || KA('mg') || keyFire || K('padg1');
@@ -77,18 +102,19 @@ function updatePlayer(dt) {
   const g2 = mouse.rdown || KA('cannon') || K('k') || K('padg2') || TCH.g2;
   const g3 = KA('missiles') || K('e') || K('l') || K('padg3') || TCH.g3;
   if ((g1 || g2 || g3) && (G.fireState === 'READY' || G.fireState === 'FREE')) {
-    if (g1) fireGroup(p, 0, tgt, ax, ay); if (g2) fireGroup(p, 1, tgt, ax, ay); if (g3) fireGroup(p, 2, tgt, ax, ay);
+    if (g1) fireGroup(p, 0, gunTgt, gx, gy); if (g2) fireGroup(p, 1, p.kind === 'plane' ? null : tgt, ax, ay); if (g3) fireGroup(p, 2, tgt, ax, ay);
   }
 }
 function updateCamera(dt, snap) {
   let fx, fy;
   if (player && player.alive) {
     fx = player.x; fy = player.y;
-    if (aimMode === 'mouse' && !G.track) { fx += (mouse.x - W / 2) * 0.28; fy += (mouse.y - H / 2) * 0.28; }
+    if (player.kind === 'plane') { fx += Math.cos(player.h) * 70; fy += Math.sin(player.h) * 70; }   // el avión ve lo que tiene delante
+    else if (aimMode === 'mouse' && !G.track) { fx += (mouse.x - W / 2) * 0.28; fy += (mouse.y - H / 2) * 0.28; }
     else if (G.track && G.lock) { fx += (G.lock.x - player.x) * 0.3; fy += (G.lock.y - player.y) * 0.3; }
     else { fx += Math.cos(G.keyAim) * 50; fy += Math.sin(G.keyAim) * 50; }
   } else {
-    const pd = pods.find(p => p.player), ally = ents.find(e => e.alive && e.team === 'A' && e.kind === 'mech');
+    const pd = pods.find(p => p.player), ally = ents.find(e => e.alive && e.team === 'A' && e.spec);
     if (pd) { fx = pd.x; fy = pd.y; }
     else if (G.respawns.some(r => r.spec && r.spec.isPlayer) || !ally) { const b = world.bases.A; fx = b.x; fy = b.y; }
     else { fx = ally.x; fy = ally.y; }   // sin refuerzos: sigue a un aliado
@@ -132,10 +158,11 @@ const LESSONS = [
 ];
 function startTraining() {
   const c = world.bases.A, s = playerSpec();
-  player = makeMech(s.chId, s.cfg, 'A', c.x, c.y + 40, { name: 'LANZA-1' }); player.isPlayer = true; applyUpgrades(player); ents.push(player);
+  player = makeUnit(s.chId, s.cfg, 'A', c.x, c.y + 40, { name: 'LANZA-1' }); player.isPlayer = true; applyUpgrades(player); ents.push(player);
   G.trainArmed = false; G.trainQ = []; G.walked = 0; G.turned = 0; G.showLessons = true;
   const hasW = world.t.some(v => v === T_WA), hasT = world.t.some(v => v === T_TR);
-  G.lessons = LESSONS.filter(([id]) => (id !== 'water' || hasW) && (id !== 'tree' || hasT) && (!/^g\d$/.test(id) || player.weapons.some(w => w.g === +id[1] - 1))).map(([id, n]) => ({ id, n, done: false }));
+  const mechOnly = ['torso', 'jump', 'heat'], groundOnly = ['water', 'tree'];
+  G.lessons = LESSONS.filter(([id]) => (id !== 'water' || hasW) && (id !== 'tree' || hasT) && (player.kind === 'mech' || !mechOnly.includes(id)) && (!player.fly || !groundOnly.includes(id)) && (!/^g\d$/.test(id) || player.weapons.some(w => w.g === +id[1] - 1))).map(([id, n]) => ({ id, n, done: false }));
   for (let i = 0; i < 3; i++) spawnTrainTarget('static', i);
   for (let i = 0; i < 2; i++) spawnTrainTarget('moving', i);
   spawnTrainTarget('tank', 0);
@@ -160,7 +187,7 @@ function updateTraining(dt) {
   if (pressed.o) { G.trainArmed = !G.trainArmed; msg(G.trainArmed ? 'BLANCOS ARMADOS' : 'BLANCOS DESARMADOS', G.trainArmed ? '#ff6a3a' : '#7dff3a', 1.6); SFX.sw(); }
   if (pressed.i) G.showLessons = !G.showLessons;
   // reparación lenta
-  if (p.alive && G.t - p.lastHitT > 3) for (const s of SECTIONS) p.armor[s] = Math.min(p.maxArmor[s], p.armor[s] + 2 * dt);
+  if (p.alive && G.t - p.lastHitT > 3) { if (p.kind === 'mech') for (const s of SECTIONS) p.armor[s] = Math.min(p.maxArmor[s], p.armor[s] + 2 * dt); else p.hp = Math.min(p.maxHp, p.hp + 2 * dt); }
   for (let i = G.trainQ.length - 1; i >= 0; i--) if (G.t >= G.trainQ[i].t) { spawnTrainTarget(G.trainQ[i].kind, 1); G.trainQ.splice(i, 1); }
 }
 
@@ -173,7 +200,7 @@ function teamSpawn(team, i, n) {
 }
 function spawnUnit(team, spec, i, n) {
   const p = spec.pos || teamSpawn(team, i, n);
-  const e = makeMech(spec.chId, spec.cfg, team, p.x, p.y, { name: spec.name, sid: spec.sid, skill: team === 'B' ? G.enemySkill : 0.6, h: team === 'A' ? -Math.PI / 2 : (G.objId === 'escolta' ? Math.PI : Math.PI / 2) });
+  const e = makeUnit(spec.chId, spec.cfg, team, p.x, p.y, { name: spec.name, sid: spec.sid, skill: team === 'B' ? G.enemySkill : 0.6, h: team === 'A' ? -Math.PI / 2 : (G.objId === 'escolta' ? Math.PI : Math.PI / 2) });
   e.spec = spec; ents.push(e); if (spec.upg) applyUpgrades(e);
   if (spec.isPlayer) { e.isPlayer = true; player = e; } else makeAI(e, { slot: spec.slot, home: world.bases[team] });
   return e;
@@ -183,7 +210,7 @@ function startBattle() {
   const s = playerSpec();
   spawnUnit('A', { chId: s.chId, cfg: s.cfg, upg: true, name: 'LANZA-1', isPlayer: true, slot: -1 }, 0, 5);
   ALLY_ROSTER.forEach((c, i) => spawnUnit('A', { chId: c, cfg: defaultConfig(chassisById(c)), name: 'LANZA-' + (i + 2), slot: i }, i + 1, 5));
-  spawnSupport();
+  spawnSupport('B'); spawnSupport('A');
   G.enemyRoster.slice(0, G.enemyN).forEach((c, i) => spawnUnit('B', { chId: c, cfg: defaultConfig(chassisById(c)), name: ENEMY_NAMES[c] + ' ' + (i + 1), slot: i }, i, 5));
   const o = OBJECTIVES[G.objI];
   msg((G.campaign ? 'SECTOR ' + G.camp.sector + ': ' : 'BATALLA: ') + o.name, '#ffd23a', 3.5, o.d);
@@ -206,38 +233,44 @@ function setupEnemy() {
     G.enemySkill = clamp(0.3 + 0.06 * (s - 1), 0.3, 0.95); G.enemyDmg = Math.min(1.6, 0.75 + 0.07 * (s - 1));
     G.enemyRoster = ENEMY_ROSTER[s <= 2 ? 0 : s <= 4 ? 1 : 2].concat(s >= 7 ? ['goliat', 'titan'] : ['titan', 'centinela']);
     G.enemyN = Math.min(7, 5 + Math.floor((s - 1) / 3)); G.enemyTickets = Math.min(16, 8 + s);
-    G.support = { tank: Math.min(3, Math.ceil(s / 2)), heli: Math.min(2, Math.floor(s / 3)), turret: Math.min(3, Math.floor(s / 2)) };
+    G.support = { tank: Math.min(3, Math.ceil(s / 2)), heli: Math.min(2, Math.floor(s / 3)), turret: Math.min(3, Math.floor(s / 2)), inf: Math.min(4, 1 + Math.floor(s / 2)), plane: Math.min(2, Math.floor((s - 1) / 3)) };
   } else {
     const d = DIFFS[G.diffI];
     G.enemySkill = d.skill; G.enemyDmg = d.dmg; G.enemyRoster = ENEMY_ROSTER[G.diffI]; G.enemyN = 5; G.enemyTickets = 10;
-    G.support = [{ tank: 1, heli: 0, turret: 0 }, { tank: 1, heli: 1, turret: 1 }, { tank: 2, heli: 1, turret: 2 }][G.diffI];
+    G.support = [{ tank: 1, heli: 0, turret: 0, inf: 1, plane: 0 }, { tank: 1, heli: 1, turret: 1, inf: 2, plane: 0 }, { tank: 2, heli: 1, turret: 2, inf: 2, plane: 1 }][G.diffI];
   }
+  // apoyo aliado en batalla: un tanque, dos escuadras de infantería y un helicóptero
+  G.supportA = { tank: 1, heli: 1, turret: 0, inf: 2, plane: 0 };
   G.supportT = 0;
 }
-// vehículos de apoyo del enemigo: tanques, helicópteros y torretas
-function spawnVehicle(kind) {
-  const b = world.bases.B, p = freeSpot(b.x + rand(-60, 60), b.y + rand(-40, 40), 30);
-  const v = kind === 'tank' ? makeTank('B', p.x, p.y, { h: Math.PI / 2 }) : kind === 'heli' ? makeHeli('B', p.x, p.y) : makeTurret('B', p.x, p.y);
-  if (kind === 'tank') { v.hp = v.maxHp = 90; v.maxSpd = 34; }
-  v.support = kind; makeAI(v, { home: b }); ents.push(v); return v;
+// vehículos de apoyo: tanques, helicópteros, aviones, infantería y torretas (el enemigo, y algo de apoyo aliado en batalla)
+const SUPPORT_KINDS = ['tank', 'heli', 'plane', 'inf'];
+function spawnVehicle(kind, team = 'B') {
+  const b = world.bases[team], dir = team === 'A' ? 1 : -1, p = freeSpot(b.x + rand(-60, 60), b.y + dir * rand(10, 50), 30);
+  const v = makeVehicle(kind, team, p.x, p.y, { skill: team === 'B' ? G.enemySkill : 0.55 });
+  if (kind === 'plane') { v.x = clamp(b.x + rand(-80, 80), 60, world.w * TS - 60); v.y = clamp(b.y + dir * 60, 60, world.h * TS - 60); }
+  v.support = kind; makeAI(v, { home: b, slot: rint(0, 3) }); ents.push(v); return v;
 }
-function spawnSupport() {
-  const S = G.support; if (!S) return;
-  for (let i = 0; i < S.tank; i++) spawnVehicle('tank');
-  for (let i = 0; i < S.heli; i++) spawnVehicle('heli');
+const supportOf = team => team === 'A' ? (G.mode === 'battle' ? G.supportA : null) : G.support;
+function spawnSupport(team = 'B') {
+  const S = supportOf(team); if (!S) return;
+  for (const k of SUPPORT_KINDS) for (let i = 0; i < (S[k] || 0); i++) spawnVehicle(k, team);
   // torretas: junto a la base enemiga y, si el enemigo defiende un punto, junto a él
-  for (let i = 0; i < S.turret; i++) {
-    const def = G.objId === 'asalto' && world.points[0] && i === 0 ? world.points[0] : world.bases.B, a = rand(0, 6.283), d = def === world.bases.B ? rand(40, 90) : rand(30, 60);
-    const p = freeSpot(def.x + Math.cos(a) * d, def.y + Math.sin(a) * d, 20), t = makeTurret('B', p.x, p.y); t.support = 'turret'; makeAI(t); ents.push(t);
+  for (let i = 0; i < (S.turret || 0); i++) {
+    const def = G.objId === 'asalto' && world.points[0] && i === 0 ? world.points[0] : world.bases[team], a = rand(0, 6.283), d = def === world.bases[team] ? rand(40, 90) : rand(30, 60);
+    const p = freeSpot(def.x + Math.cos(a) * d, def.y + Math.sin(a) * d, 20), t = makeTurret(team, p.x, p.y); t.support = 'turret'; makeAI(t); ents.push(t);
   }
 }
 function updateSupport(dt) {
-  const S = G.support; if (!S) return;
   G.supportT += dt; if (G.supportT < 90) return; G.supportT = 0;
-  for (const k of ['tank', 'heli']) { const n = ents.filter(e => e.alive && e.support === k).length; for (let i = n; i < S[k]; i++) spawnVehicle(k); }
+  for (const team of ['A', 'B']) {
+    const S = supportOf(team); if (!S) continue;
+    for (const k of SUPPORT_KINDS) { const n = ents.filter(e => e.alive && e.team === team && e.support === k).length; for (let i = n; i < (S[k] || 0); i++) spawnVehicle(k, team); }
+  }
 }
-// ¿cuántos mechs de cada bando hay en el radio de un punto?
-function countIn(p, r) { let a = 0, b = 0; for (const e of ents) { if (!e.alive || e.kind !== 'mech') continue; if (Math.hypot(e.x - p.x, e.y - p.y) < r) e.team === 'A' ? a++ : b++; } return [a, b]; }
+// ¿cuántas unidades de tierra de cada bando hay en el radio de un punto? (los aviones y helicópteros no capturan)
+const CAPTURERS = ['mech', 'inf', 'tank'];
+function countIn(p, r) { let a = 0, b = 0; for (const e of ents) { if (!e.alive || !CAPTURERS.includes(e.kind)) continue; if (Math.hypot(e.x - p.x, e.y - p.y) < r) e.team === 'A' ? a++ : b++; } return [a, b]; }
 function updateBattle(dt) {
   const o = G.objId;
   // órdenes a la escuadra
@@ -291,13 +324,13 @@ function updateBattle(dt) {
     const r = G.respawns[i]; if (G.missionT < r.t) continue;
     G.respawns.splice(i, 1);
     const e = spawnUnit(r.team, r.spec, rint(0, 4), 5);
-    if (r.spec.isPlayer) { msg('NUEVO MECH DESPLEGADO', '#7dff3a', 2); G.view = 'pilot'; }
+    if (r.spec.isPlayer) { msg(VEH[r.spec.chId] ? 'NUEVO ' + VEH[r.spec.chId].name + ' DESPLEGADO' : 'NUEVO MECH DESPLEGADO', '#7dff3a', 2); G.view = 'pilot'; }
     if (G.mode === 'strat' && r.team === 'A') { e.isPlayer = false; makeAI(e, { slot: r.spec.slot }); e.ai.cmd = { type: 'hold', x: e.x, y: e.y - 30 }; }
   }
-  // sin refuerzos y sin mechs
+  // sin refuerzos y sin unidades de línea (el apoyo no cuenta)
   for (const t of ['A', 'B']) {
-    if (G.tickets[t] <= 0 && !ents.some(e => e.alive && e.team === t && e.kind === 'mech') && !G.respawns.some(r => r.team === t))
-      return endMission(t === 'B', t === 'B' ? 'EL ENEMIGO SE HA QUEDADO SIN MECHS' : 'OS HABÉIS QUEDADO SIN MECHS');
+    if (G.tickets[t] <= 0 && !ents.some(e => e.alive && e.team === t && e.spec) && !G.respawns.some(r => r.team === t))
+      return endMission(t === 'B', t === 'B' ? 'EL ENEMIGO SE HA QUEDADO SIN UNIDADES' : 'OS HABÉIS QUEDADO SIN UNIDADES');
   }
 }
 function squadOrder(o) {
@@ -306,7 +339,7 @@ function squadOrder(o) {
   if (o === 'objective' && G.objId === 'conquista') { let i = nearestPoint(player, (p, k) => G.cq.owner[k] !== 'A'); if (i < 0) i = nearestPoint(player); G.squadPoint = i; }
   G.squadOrder = o;
   for (const e of ents) if (e.ai && e.team === 'A') { e.ai.think = 0; e.ai.path = null; }
-  const ally = ents.filter(e => e.alive && e.team === 'A' && !e.isPlayer && e.kind === 'mech');
+  const ally = ents.filter(e => e.alive && e.team === 'A' && !e.isPlayer && e.ai);
   SFX.radio(); msg('ORDEN: ' + names[o], '#7fe6ff', 1.8);
   if (ally.length) { const a = pick(ally); popup(a.x, a.y - 20, a.name + ': ' + pick(['¡RECIBIDO!', '¡ENTENDIDO!', '¡A LA ORDEN!', '¡VAMOS!']), '#8ac8ff'); }
 }
@@ -322,12 +355,12 @@ function onKill(e, attacker) {
     if (attacker.isPlayer) { G.kills++; popup(e.x, e.y - 14, '+' + pts, '#ffd23a'); }
   }
   if (e.kind === 'truck') { G.lost++; msg('¡' + e.name + ' DESTRUIDO!', '#ff3a3a', 2.4, 'QUEDAN ' + G.trucks.filter(t => t.alive).length); SFX.radio(); return; }
-  if (e.kind !== 'mech') return;
+  if (!e.spec) { if (e.team === 'B') popup(e.x, e.y - 16, e.name + ' DESTRUIDO', '#7dff3a'); return; }
   if (G.tickets[e.team] > 0) { G.tickets[e.team]--; G.respawns.push({ team: e.team, t: G.missionT + (e.isPlayer || (G.mode === 'strat' && e.team === 'A') ? 8 : 10), spec: e.spec }); }
   if (e.isPlayer) {
     G.lock = null; G.track = false; setJetSound(false);
     if (G.mode === 'strat') leavePilot(true);
-    else msg('MECH DESTRUIDO: EYECCIÓN', '#ff3a3a', 3, G.tickets.A > 0 || G.respawns.some(r => r.spec.isPlayer) ? 'REAPARECES EN LA BASE' : 'SIN REFUERZOS');
+    else msg(e.kind === 'mech' ? 'MECH DESTRUIDO: EYECCIÓN' : e.name + ' DESTRUIDO', '#ff3a3a', 3, G.tickets.A > 0 || G.respawns.some(r => r.spec.isPlayer) ? 'REAPARECES EN LA BASE' : 'SIN REFUERZOS');
   } else if (e.team === 'A') popup(e.x, e.y - 16, e.name + ' CAÍDO', '#ff6a3a');
   else popup(e.x, e.y - 16, 'ENEMIGO DESTRUIDO', '#7dff3a');
   if (G.squadTarget === e) { G.squadOrder = 'free'; G.squadTarget = null; }
@@ -370,10 +403,11 @@ function updateMission(dt) {
       else if (e.kind === 'truck') updateTruck(e, dt);
       else if (e.kind === 'target') updateTarget(e, dt);
       else if (e.kind === 'heli') updateHeli(e, dt);
+      else if (e.kind === 'plane') updatePlane(e, dt);
       else if (e.ai) updateAI(e, dt);
       else driveMech(e, dt, null);
       updateHeat(e, dt);
-      if (e.kind === 'mech') damageSmoke(e, dt);
+      if (e.kind !== 'target' && e.kind !== 'turret') damageSmoke(e, dt);
       if (e.visA && G.t - e.visA < VIS_GRACE) e.lastKnown = { x: e.x, y: e.y, t: G.t };
     }
     if (!player || !player.alive || G.view !== 'pilot') setJetSound(false);

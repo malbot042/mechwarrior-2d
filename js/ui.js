@@ -4,7 +4,9 @@
 // =====================================================================
 function loadHangar() {
   // el armamento es fijo para cada chasis: sólo se guarda el chasis elegido
+  // también se puede elegir un vehículo (infantería, tanque, helicóptero o avión)
   const h = store.get('hangar', null) || {};
+  if (VEH[h.ch]) return { ch: h.ch, cfg: null, cfgs: {} };
   const ch = chassisById(h.ch || 'centinela');
   return { ch: ch.id, cfg: defaultConfig(ch), cfgs: {} };
 }
@@ -62,7 +64,7 @@ function hangarRows() {
 }
 function hangarChange(row, d) {
   const h = HG;
-  if (row.id === 'ch') { const i = CHASSIS.findIndex(c => c.id === h.ch); h.ch = CHASSIS[(i + d + CHASSIS.length) % CHASSIS.length].id; h.cfg = defaultConfig(chassisById(h.ch)); }
+  if (row.id === 'ch') { const ids = HANGAR_IDS(), i = ids.indexOf(h.ch); h.ch = ids[(i + d + ids.length) % ids.length]; h.cfg = VEH[h.ch] ? null : defaultConfig(chassisById(h.ch)); }
   else if (row.id === 'arm') { G.state = 'armory'; G.armSel = 0; G.armMsg = ''; SFX.ok(); return; }
   else if (row.id === 'map') G.mapI = (G.mapI + d + MAPS.length) % MAPS.length;
   else if (row.id === 'time') G.timeI = (G.timeI + d + TIMES.length) % TIMES.length;
@@ -72,6 +74,7 @@ function hangarChange(row, d) {
   SFX.sw(); saveHangar(h); saveMission();
 }
 const HX = 196, HY = 26, HR = 13;
+const HANGAR_IDS = () => [...CHASSIS.map(c => c.id), ...VEH_IDS];
 function updateHangar() {
   if (!HG) HG = loadHangar();
   const rows = hangarRows(); G.hSel = clamp(G.hSel | 0, 0, rows.length - 1);
@@ -93,23 +96,23 @@ function updateHangar() {
 function deploy() { saveHangar(HG); saveMission(); SFX.ok(); startMission(); }
 function drawHangar() {
   if (!HG) HG = loadHangar();
-  const ch = chassisById(HG.ch), st = stats(ch, HG.cfg), rows = hangarRows(), mode = MODES[G.modeI]; G.hSel = clamp(G.hSel | 0, 0, rows.length - 1);
+  const veh = VEH[HG.ch], ch = veh ? null : chassisById(HG.ch), st = veh ? null : stats(ch, HG.cfg), rows = hangarRows(), mode = MODES[G.modeI]; G.hSel = clamp(G.hSel | 0, 0, rows.length - 1);
   ctx.fillStyle = 'rgba(0,6,2,0.9)'; fullRect();
   text('HANGAR · ' + mode.name, W / 2, 6, '#7dff3a', 2, 'center');
   // vista del mech
   box(4, 24, 186, 168, 'rgba(0,14,6,0.85)');
   ctx.fillStyle = 'rgba(80,255,140,0.07)'; for (let x = 8; x < 190; x += 12) ctx.fillRect(x, 26, 1, 164); for (let y = 30; y < 190; y += 12) ctx.fillRect(6, y, 182, 1);
-  const pv = { ch, cfg: HG.cfg, team: 'A', h: -Math.PI / 2 + Math.sin(G.t * 0.4) * 0.5, ta: -Math.PI / 2 + Math.sin(G.t * 0.7) * 0.9, phase: G.t * 3, armor: null };
-  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(100, 116, 46 * ch.scale, 36 * ch.scale, 0, 0, 6.283); ctx.fill();
-  drawMech(pv, 97, 108, 4.6);
-  text(ch.name, 97, 168, '#fff', 2, 'center'); text(ch.cls + ' · ' + ch.tons + ' T', 97, 182, '#a8c0a8', 1, 'center');
+  const pv = { ch, cfg: HG.cfg, team: 'A', h: -Math.PI / 2 + Math.sin(G.t * 0.4) * 0.5, ta: -Math.PI / 2 + Math.sin(G.t * 0.7) * 0.9, phase: G.t * 3, armor: null, hp: 1, maxHp: 1, spd: 0, thr: 1, bank: Math.sin(G.t * 0.4) * 0.4 };
+  if (veh) drawVehPreview(HG.ch, pv, 97, 104);
+  else { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(100, 116, 46 * ch.scale, 36 * ch.scale, 0, 0, 6.283); ctx.fill(); drawMech(pv, 97, 108, 4.6); }
+  text(veh ? veh.name : ch.name, 97, 168, '#fff', 2, 'center'); text(veh ? veh.cls : ch.cls + ' · ' + ch.tons + ' T', 97, 182, '#a8c0a8', 1, 'center');
   // filas
   rows.forEach((r, i) => {
     const y = HY + i * HR, sel = i === G.hSel;
     ctx.fillStyle = sel ? 'rgba(20,60,30,0.95)' : 'rgba(0,12,4,0.7)'; ctx.fillRect(HX, y - 2, UW - HX - 4, HR - 2); if (sel) { ctx.fillStyle = '#7dff3a'; ctx.fillRect(HX, y - 2, 2, HR - 2); }
     if (r.id === 'go') { text(r.n, HX + (UW - HX) / 2, y + 1, (G.t * 3 | 0) % 2 || !sel ? '#7fe6ff' : '#fff', 1, 'center'); return; }
     let val = '', vc = '#fff';
-    if (r.id === 'ch') val = ch.name + ' (' + ch.cls + ')';
+    if (r.id === 'ch') val = veh ? veh.name + ' (' + veh.cls + ')' : ch.name + ' (' + ch.cls + ')';
     else if (r.id === 'arm') { val = 'CREDITOS ' + credits(); vc = '#5aa0ff'; }
     else if (r.id === 'map') val = MAPS[G.mapI].name; else if (r.id === 'time') val = TIMES[G.timeI].name;
     else if (r.id === 'obj') val = OBJECTIVES[G.objI].name; else if (r.id === 'diff') { val = DIFFS[G.diffI].n; vc = DIFFS[G.diffI].c; }
@@ -120,18 +123,20 @@ function drawHangar() {
   let y0 = HY + rows.length * HR + 4;
   box(HX, y0, UW - HX - 4, 44, 'rgba(0,14,6,0.85)');
   text('ARMAMENTO', HX + 5, y0 + 4, '#7fe6ff'); text('DAÑO', HX + 150, y0 + 4, '#6a9a7a', 1, 'right'); text('ALCANCE', HX + 200, y0 + 4, '#6a9a7a', 1, 'right'); text('RECARGA', HX + 248, y0 + 4, '#6a9a7a', 1, 'right');
-  const wl = [['G1', 'mg_', 'AMETRALLADORA'], ['G2', 'cn_', 'CAÑON'], ['G3', 'rkl_', 'MISILES GUIADOS X2']];
-  wl.forEach(([g, k, n], i) => { const w = WEAPONS[k + ch.id], y = y0 + 13 + i * 9, gc = ['#7dff3a', '#ffd23a', '#ff9a2a'][i];
+  const wl = veh ? veh.weapons.map(([k, g]) => ['G' + (g + 1), WEAPONS[k], WEAPONS[k].name + (WEAPONS[k].ammo ? ' (' + WEAPONS[k].ammo + ')' : ''), 1, g])
+    : [['G1', WEAPONS['mg_' + ch.id], 'AMETRALLADORA', 1, 0], ['G2', WEAPONS['cn_' + ch.id], 'CAÑON', 1, 1], ['G3', WEAPONS['rkl_' + ch.id], 'MISILES GUIADOS X2', 2, 2]];
+  wl.forEach(([g, w, n, m, gi], i) => { const y = y0 + 13 + i * 9, gc = ['#7dff3a', '#ffd23a', '#ff9a2a'][gi];
     text(g, HX + 5, y, gc); text(n, HX + 19, y, '#e8f0d0');
-    text(w.count ? '2X' + w.count + 'X' + w.dmg : '' + w.dmg, HX + 150, y, '#e8f0d0', 1, 'right'); text(w.range + ' M', HX + 200, y, '#e8f0d0', 1, 'right'); text(w.cd + 'S', HX + 248, y, '#e8f0d0', 1, 'right'); });
+    text(w.count > 1 ? (m > 1 ? m + 'X' : '') + w.count + 'X' + w.dmg : '' + w.dmg, HX + 150, y, '#e8f0d0', 1, 'right'); text(w.range + ' M', HX + 200, y, '#e8f0d0', 1, 'right'); text(w.cd + 'S', HX + 248, y, '#e8f0d0', 1, 'right'); });
   // estadísticas
   y0 += 48;
   box(HX, y0, UW - HX - 4, 26, 'rgba(0,14,6,0.85)');
-  const S = [['VELOCIDAD', st.kph + ' KPH'], ['BLINDAJE', '' + Math.round(st.armor * ARMOR_MUL)], ['DPS', st.dps.toFixed(1)], ['DISIPACION', st.dissip.toFixed(1) + '/S'], ['SALTO', st.jumpH + ' M'], ['ALCANCE MAX', st.maxRange + ' M']];
+  const S = veh ? [['VELOCIDAD', Math.round(veh.maxSpd / SPD * 4.5) + ' KPH'], ['BLINDAJE', '' + veh.hp], ['DPS', veh.weapons.reduce((a, [k]) => a + WEAPONS[k].dmg * (WEAPONS[k].count || 1) / WEAPONS[k].cd, 0).toFixed(1)], ['ALTURA', veh.z ? veh.z + ' M' : 'SUELO'], ['CAPTURA', CAPTURERS.includes(HG.ch) ? 'SI' : 'NO'], ['ALCANCE MAX', Math.max(...veh.weapons.map(([k]) => WEAPONS[k].range)) + ' M']]
+    : [['VELOCIDAD', st.kph + ' KPH'], ['BLINDAJE', '' + Math.round(st.armor * ARMOR_MUL)], ['DPS', st.dps.toFixed(1)], ['DISIPACION', st.dissip.toFixed(1) + '/S'], ['SALTO', st.jumpH + ' M'], ['ALCANCE MAX', st.maxRange + ' M']];
   S.forEach((s, i) => { const x = HX + 5 + (i % 3) * 93, y = y0 + 4 + Math.floor(i / 3) * 10; text(s[0], x, y, '#6a9a7a'); text(s[1], x + 89, y, '#e8f0d0', 1, 'right'); });
   // descripción de la fila
   const r = rows[G.hSel]; let d = '';
-  if (r.id === 'ch') d = 'CUANTO MAS GRANDE EL MECH, MAS DAÑO Y ALCANCE, PERO MAS LENTO';
+  if (r.id === 'ch') d = veh ? veh.d : 'CUANTO MAS GRANDE EL MECH, MAS DAÑO Y ALCANCE, PERO MAS LENTO';
   else if (r.id === 'arm') d = 'GASTA CREDITOS EN MEJORAS PERMANENTES PARA TU MECH (ENTER)';
   else if (r.id === 'map') d = MAPS[G.mapI].d; else if (r.id === 'time') d = 'ALCANCE VISUAL ' + TIMES[G.timeI].m + ' M' + (G.timeI === 2 ? ' · USA LA TERMICA (V)' : '');
   else if (r.id === 'obj') d = OBJECTIVES[G.objI].d + ' · ' + fmtT(OBJECTIVES[G.objI].time);
@@ -142,6 +147,17 @@ function drawHangar() {
   const rec = store.get('rec_' + mode.id + '_' + (mode.id === 'train' ? null : OBJECTIVES[G.objI].id), 0);
   if (mode.id !== 'train' && rec) text('RECORD ' + OBJECTIVES[G.objI].name + ': ' + rec, W / 2, 234, '#7a8a7a', 1, 'center');
   text(TOUCH ? 'TOCA < > PARA CAMBIAR' : 'ARRIBA/ABAJO FILA · IZQ/DER CAMBIAR · ENTER DESPLEGAR · ESC MENU', W / 2, H - 10, '#7a8a7a', 1, 'center');
+}
+
+// vista grande de un vehículo en el hangar
+function drawVehPreview(id, pv, x, y) {
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(x + (VEH[id].fly ? 14 : 3), y + (VEH[id].fly ? 22 : 8), 40, 30, 0, 0, 6.283); ctx.fill();
+  ctx.save(); ctx.translate(x, y);
+  if (id === 'inf') { pv.spd = 10; pv.phase = G.t * 4; drawInf(pv, 0, 0, { k: 5 }); }
+  else if (id === 'plane') { ctx.scale(3.4, 3.4); drawPlane(pv, 0, 0, { k: 1 }); }
+  else if (id === 'heli') { pv.phase = G.t * 30; ctx.scale(3.6, 3.6); drawHeli(pv, 0, 0); }
+  else { ctx.scale(4.6, 4.6); drawTank(pv, 0, 0); }
+  ctx.restore();
 }
 
 // ---------- pausa ----------

@@ -56,11 +56,13 @@ function frame(now) {
   if (typeof location === 'undefined') return;
   const q = new URLSearchParams(location.search), num = (k, f) => { if (q.has(k)) G[f] = +q.get(k); };
   num('map', 'mapI'); num('time', 'timeI'); num('obj', 'objI'); num('diff', 'diffI');
+  // ch: chasis o vehículo del jugador (halcon … goliat, inf, tank, heli, plane)
+  if (q.get('ch') && (VEH[q.get('ch')] || CHASSIS.some(c => c.id === q.get('ch')))) { store.set('hangar', { ch: q.get('ch') }); HG = null; }
   const scr = q.get('screen'); if (scr === 'hangar' || scr === 'armory' || scr === 'options' || scr === 'menu') { const i = MODES.findIndex(x => x.id === q.get('mode')); if (i >= 0) G.modeI = i; G.state = scr; if (scr === 'options') G.optFrom = 'menu'; return; }
   const i = MODES.findIndex(x => x.id === q.get('demo')); if (i < 0) return;
   G.modeI = i; startMission();
   if (q.get('combat') && G.strat) beginCombat();
-  if (q.get('pilot') && G.strat) pilot(units()[0]);
+  if (q.get('pilot') && G.strat) pilot(unitBySid(+q.get('pilot')) || units()[0]);
   if (q.get('thermal')) G.thermal = true;
   for (let i = 0, n = +(q.get('warp') || 0); i < n && G.state === 'play'; i++) { update(1 / 60); pressed = {}; mouse.moved = 0; }
   if (q.get('dbg')) setInterval(() => { const p = player; document.title = p ? JSON.stringify({ spd: p.spd, vx: p.vx, vy: p.vy, x: p.x, y: p.y, z: p.z, h: p.h, ta: p.ta, air: p.air, mx: mouse.x, my: mouse.y }) : 'no player'; }, 300);

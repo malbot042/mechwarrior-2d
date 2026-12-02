@@ -9,10 +9,10 @@ const credits = () => store.get('credits', 0);
 function addCredits(n) { store.set('credits', credits() + Math.max(0, Math.round(n))); }
 const UPGRADES = [
   { id: 'arm', n: 'BLINDAJE REFORZADO', d: '+12% DE BLINDAJE EN TODAS LAS SECCIONES', base: 120, max: 3 },
-  { id: 'mg', n: 'AMETRALLADORA RAPIDA', d: '+12% DE CADENCIA DE LA AMETRALLADORA', base: 100, max: 3 },
-  { id: 'cn', n: 'CAÑON DE ALTO CALIBRE', d: '+15% DE DAÑO DEL CAÑON', base: 120, max: 3 },
+  { id: 'mg', n: 'AMETRALLADORA RAPIDA', d: '+12% DE CADENCIA DEL ARMA G1 (AMETRALLADORA, FUSILES)', base: 100, max: 3 },
+  { id: 'cn', n: 'CAÑON DE ALTO CALIBRE', d: '+15% DE DAÑO DEL ARMA G2 (CAÑON, COHETES, BOMBAS)', base: 120, max: 3 },
   { id: 'msl', n: 'LANZADORES AMPLIADOS', d: '+1 MISIL POR LANZADOR EN CADA ANDANADA', base: 150, max: 2 },
-  { id: 'ammo', n: 'CARGADORES DE MISILES', d: '+3 ANDANADAS DE MISILES', base: 80, max: 3 },
+  { id: 'ammo', n: 'CARGADORES DE MISILES', d: '+3 ANDANADAS (MECH) O +2 CARGAS POR ARMA (VEHICULOS)', base: 80, max: 3 },
   { id: 'heat', n: 'DISIPADORES', d: '+1.2 DE DISIPACION DE CALOR POR SEGUNDO', base: 100, max: 3 },
   { id: 'spd', n: 'SERVOMOTORES', d: '+6% DE VELOCIDAD', base: 110, max: 3 },
   { id: 'jump', n: 'PROPULSORES', d: '+25% DE COMBUSTIBLE DE SALTO', base: 90, max: 2 },
@@ -21,17 +21,22 @@ const upg = () => store.get('upg', {});
 const upgCost = (u, lv) => u.base * (lv + 1);
 // las mejoras se aplican al mech del jugador (en estrategia, a la unidad 1)
 function applyUpgrades(e) {
-  const u = upg(), L = k => u[k] || 0;
-  for (const s in e.armor) { e.maxArmor[s] = Math.round(e.maxArmor[s] * (1 + 0.12 * L('arm'))); e.armor[s] = e.maxArmor[s]; }
+  // también a los vehículos: blindaje, cadencia de G1, daño de G2, misiles, munición y velocidad
+  const u = upg(), L = k => u[k] || 0, mech = e.kind === 'mech';
+  if (mech) for (const s in e.armor) { e.maxArmor[s] = Math.round(e.maxArmor[s] * (1 + 0.12 * L('arm'))); e.armor[s] = e.maxArmor[s]; }
+  else { e.maxHp = Math.round(e.maxHp * (1 + 0.12 * L('arm'))); e.hp = e.maxHp; }
   for (const w of e.weapons) {
     const d = { ...w.def };
-    if (w.key.startsWith('mg_')) d.cd = d.cd / (1 + 0.12 * L('mg'));
-    if (w.key.startsWith('cn_')) d.dmg = Math.round(d.dmg * (1 + 0.15 * L('cn')) * 10) / 10;
-    if (d.type === 'missile') d.count += L('msl');
+    if (w.g === 0) d.cd = d.cd / (1 + 0.12 * L('mg'));
+    if (w.g === 1) d.dmg = Math.round(d.dmg * (1 + 0.15 * L('cn')) * 10) / 10;
+    if (d.type === 'missile' && d.count > 1) d.count += L('msl');
+    if (w.ammoMax) w.ammo = w.ammoMax = w.ammoMax + 2 * L('ammo');
     w.def = d;
   }
+  e.maxSpd *= 1 + 0.06 * L('spd');
+  if (!mech) return;
   e.mslMax = e.msl = MSL_BASE + 3 * L('ammo');
-  e.dissip += 1.2 * L('heat'); e.maxSpd *= 1 + 0.06 * L('spd'); e.fuelMul = 1 + 0.25 * L('jump');
+  e.dissip += 1.2 * L('heat'); e.fuelMul = 1 + 0.25 * L('jump');
 }
 function updateArmory() {
   const n = UPGRADES.length + 1; G.armSel = clamp(G.armSel | 0, 0, n - 1);
@@ -64,7 +69,7 @@ function drawArmory() {
   });
   const u = UPGRADES[G.armSel]; if (u) text(u.d, W / 2, 40 + (UPGRADES.length + 1) * 15 + 6, '#c8d0c0', 1, 'center');
   if (G.armMsg) text(G.armMsg, W / 2, 40 + (UPGRADES.length + 1) * 15 + 18, '#ffd23a', 1, 'center');
-  text('LAS MEJORAS SE APLICAN A TU MECH EN TODOS LOS MODOS · LOS CREDITOS SE GANAN EN COMBATE', W / 2, H - 22, '#7a8a7a', 1, 'center');
+  text('LAS MEJORAS SE APLICAN A LO QUE PILOTES EN TODOS LOS MODOS · LOS CREDITOS SE GANAN EN COMBATE', W / 2, H - 22, '#7a8a7a', 1, 'center');
   text('ENTER COMPRAR · ESC VOLVER', W / 2, H - 12, '#7a8a7a', 1, 'center');
 }
 

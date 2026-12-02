@@ -15,7 +15,7 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 | **[1] CAMPAÑA** | Sectores encadenados, cada vez más duros, con armería entre misiones y top 10 de récords. |
 | **[2] ENTRENAMIENTO** | Práctica libre: dianas fijas y móviles, un tanque, lecciones y sin muerte. |
 | **[3] BATALLA 5 VS 5** | Tu escuadra contra otra: asalto, defensa, conquista o escolta de convoy. |
-| **[4] ESTRATEGIA 6 VS 6** | Diriges una compañía desde el mapa táctico y puedes pilotar cualquier mech. |
+| **[4] ESTRATEGIA** | Diriges una compañía de 8 unidades (mechs, tanque, helicóptero, avión e infantería) desde el mapa táctico y puedes pilotar cualquiera. |
 
 ## Controles
 
@@ -41,6 +41,22 @@ Sólo se dispara con el torso encarado a la mira: la retícula es verde (*FUEGO*
 **Mando:** stick izquierdo mueve, stick derecho apunta, RT ametralladora, RB cañón, LB misiles, A salto, X fijar blanco, Y seguimiento, B térmica, Start pausa y la cruceta da las órdenes de escuadra.
 
 **Móvil** (en horizontal): mitad izquierda mueve, mitad derecha apunta y dispara G1. Botones CAÑ (mantener: cañón), MIS (misiles), SALTO, Q, V, pausa, zoom y, en estrategia, MAPA.
+
+## Infantería, tanques, helicópteros y aviones
+
+En el hangar, la fila CHASIS recorre los cuatro mechs y después los vehículos: puedes pilotar cualquiera en entrenamiento, batalla y campaña, y en estrategia la compañía lleva uno de cada.
+
+| Unidad | Blindaje | Armas (G1 · G2 · G3) | Cómo se pilota |
+|--------|----------|----------------------|----------------|
+| INFANTERÍA | 40 (escuadra de 4) | fusiles · lanzacohetes (8) | WASD mueve, el ratón apunta. Lenta, pero en el bosque no se ve a más de 150 m. Pierde soldados según recibe daño |
+| TANQUE | 95 | ametralladora · cañón pesado | WASD: el casco gira y avanza hacia allí; si pides la dirección contraria, va marcha atrás. La torreta gira 360° hacia el ratón |
+| HELICÓPTERO | 70 | ametralladora · cohetes · misiles guiados (8) | Vuela a 22 m, por encima de los edificios. WASD lo desplaza en cualquier dirección y el morro sigue al ratón |
+| AVIÓN | 55 | cañones · bombas (6) · misiles aire (6) | Vuela a 40 m y nunca se para: gira hacia donde está el ratón respecto al centro de la pantalla. W acelera, S frena, Shift postcombustión. Los cañones disparan hacia delante; las bombas caen delante del avión con daño en área. En el borde del mapa da media vuelta |
+
+- Sólo la infantería, los tanques y los mechs capturan puntos; helicópteros y aviones no.
+- Las bombas y las explosiones no dañan a lo que vuela; las balas, los cohetes y los misiles sí.
+- Los vehículos no se calientan. Sus armas limitadas muestran la munición en el panel y se recargan con las cajas de **misiles**.
+- La armería también mejora los vehículos: blindaje, cadencia de G1, daño de G2, misiles por andanada, munición y velocidad.
 
 ## Sistemas (los del juego 3D)
 
@@ -97,13 +113,13 @@ Cada misión (batalla, estrategia o campaña) da **créditos**: por cada derribo
 | Servomotores | +6 % de velocidad | 3 |
 | Propulsores | +25 % de combustible de salto | 2 |
 
-Se aplican a tu mech en todos los modos (en estrategia, a la unidad 1).
+Se aplican a lo que pilotes en todos los modos (en estrategia, a la unidad 1).
 
 ## En el campo
 
 - **Misiles limitados:** cada mech lleva 8 andanadas (más con la armería). El contador está en el panel de daños.
 - **Cajas:** los enemigos destruidos sueltan a veces una caja que dura 25 s: **reparación** (+30 % de blindaje en cada sección viva), **misiles** (+3 andanadas) o **refrigerante** (calor a cero y doble disipación 8 s). Sólo las recoge el jugador.
-- **Vehículos de apoyo enemigos:** tanques, **helicópteros** (vuelan por encima de los edificios y rodean a su blanco) y **torretas** fijas junto a su base y los puntos que defienden. Tanques y helicópteros vuelven cada minuto y medio si caen.
+- **Vehículos de apoyo:** el enemigo lleva tanques, **infantería**, **helicópteros** (rodean a su blanco), **aviones** (en difícil y en campaña; hacen pasadas de ataque) y **torretas** fijas junto a su base y los puntos que defienden. En batalla tu bando lleva un tanque, un helicóptero y dos escuadras de infantería. El apoyo que cae vuelve cada minuto y medio.
 - **Respuesta a los impactos:** retroceso del cañón, casquillos, marca en la retícula al acertar (roja al destruir) y humo y chispas en las secciones muy dañadas.
 - **Minimapa** del mapa entero en la esquina inferior derecha (B lo oculta), además del radar.
 
@@ -120,32 +136,35 @@ Desde el menú (O) o la pausa: volumen general y de música, intensidad del efec
 | CONQUISTA | 250 puntos antes (o más al acabar los 7 min) | el enemigo llega antes |
 | ESCOLTA | 2 de 3 camiones llegan a la extracción | se pierden 2 o pasan 8 min |
 
-- Cada equipo tiene 10 refuerzos: los mechs destruidos reaparecen en su base.
-- Al caer, tu piloto se eyecta en una cápsula con paracaídas.
-- Gana también quien deja al otro sin refuerzos ni mechs.
+- Cada equipo tiene 10 refuerzos: las unidades de línea destruidas (tu unidad y los mechs de cada escuadra) reaparecen en su base; el apoyo no gasta refuerzos.
+- Al caer un mech, su piloto se eyecta en una cápsula con paracaídas.
+- Gana también quien deja al otro sin refuerzos ni unidades de línea.
 
-## Estrategia 6 vs 6
+## Estrategia
+
+Tu compañía: unidad 1 (lo que elijas en el hangar), CENTINELA, TITÁN, TANQUE, HELICÓPTERO, AVIÓN y dos escuadras de INFANTERÍA, contra 6 mechs enemigos y su apoyo. Todas obedecen las mismas órdenes: el helicóptero va en línea recta por encima de todo, el avión da vueltas sobre el punto de destino y la infantería avanza despacio.
+
 
 1. **Despliegue:** la simulación está parada. Arrastra las unidades dentro de la zona o selecciónalas y haz clic derecho. Enter (o el botón COMBATE) empieza.
 2. **Mapa táctico:**
-   - Selección: clic o caja (Mayús añade), 1-6 una unidad y 0 todas.
+   - Selección: clic o caja (Mayús añade), 1-8 una unidad y 0 todas.
    - Órdenes: clic derecho para mover en formación o atacar a un enemigo detectado, y Mayús + clic derecho para un punto de ruta. H mantiene posición y L da libre acción.
    - Espacio es la pausa táctica.
    - Enter o doble clic pilotan la unidad, y Enter vuelve al mapa.
    - Rueda para zoom, WASD o el botón central para mover la vista, C para centrar y F1 / I para la ayuda.
 3. **Niebla de guerra:** sólo ves a los enemigos que alguna unidad tuya ve. Al perderlos queda un rombo con **?** en su última posición conocida.
 
-Las tarjetas inferiores muestran blindaje, calor, orden y estado de cada unidad.
+Las tarjetas inferiores muestran blindaje, calor (mechs) o munición (vehículos), orden y estado de cada unidad. En el mapa, las letras indican el tipo: L/M/P/A mechs, T tanque, H helicóptero, V avión (las aéreas con una raya encima) e I infantería.
 
 ## Estructura
 
 ```
 index.html      arranque (scripts clásicos)
 js/core.js      utilidades, pantalla, fuente pixel, audio sintetizado, entrada (teclado, ratón, mando, táctil), CRT
-js/data.js      armas, chasis, mapas, horas, objetivos, dificultad
+js/data.js      armas, chasis, vehículos, mapas, horas, objetivos, dificultad
 js/world.js     generación de mapas, pintado previo, línea de visión, colisiones, A*, escenario destructible
-js/mech.js      entidades, movimiento, salto, calor, armas, proyectiles, daño por secciones, efectos
-js/ai.js        visibilidad e IA
+js/mech.js      entidades (mechs y vehículos), movimiento, vuelo, salto, calor, armas, bombas, daño por secciones, efectos
+js/ai.js        visibilidad e IA (también de helicópteros y aviones)
 js/modes.js     control del jugador, entrenamiento, reglas de batalla, órdenes de escuadra
 js/strategy.js  modo estrategia
 js/render.js    sprites cenitales, mundo, luz nocturna, visión térmica, HUD
@@ -162,7 +181,8 @@ Parámetros de URL para arrancar directamente (útiles para depurar o sacar capt
 
 ```
 index.html?demo=battle&obj=0&map=3&time=0     # batalla (obj 0-3, map 0-3, time 0-2, diff 0-2)
-index.html?demo=strat&combat=1&pilot=1        # estrategia, ya en combate y pilotando
+index.html?demo=strat&combat=1&pilot=5        # estrategia, ya en combate y pilotando la unidad 5
+index.html?demo=battle&ch=plane               # pilotando un vehículo (ch: halcon … goliat, inf, tank, heli, plane; se guarda en el hangar)
 index.html?demo=battle&warp=1800              # simula 30 s antes de mostrar
 index.html?screen=hangar&mode=camp            # también armory y options
 ```

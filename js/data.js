@@ -31,7 +31,29 @@ const WEAPONS = {
   tmg: { name: 'AMETRALLADORA', slot: null, tons: 0, heat: 0, cd: 0.14, dmg: 0.9, range: 170, type: 'shell', speed: 330, color: '#ffe080', glow: 'y', size: 1, spread: 0.05, snd: 'mg' },
   hrk: { name: 'COHETES', slot: null, tons: 0, heat: 0, cd: 3.2, dmg: 2.5, count: 4, range: 200, type: 'missile', speed: 160, guided: false, splash: 6 },
   tlaser: { name: 'LÁSER', slot: null, tons: 0, heat: 0, cd: 1.6, dmg: 3, range: 180, type: 'beam', color: '#30ff60', glow: 'g', width: 1 },
+  // infantería, blindados y aviación (pilotables)
+  rifle: { name: 'FUSILES', slot: null, tons: 0, heat: 0, cd: 0.16, dmg: 0.45, range: 150, type: 'shell', speed: 300, color: '#fff0b0', glow: 'y', size: 1, spread: 0.07, snd: 'mg' },
+  atr: { name: 'LANZACOHETES', slot: null, tons: 0, heat: 0, cd: 4, dmg: 8, count: 1, range: 190, type: 'missile', speed: 150, guided: false, splash: 5, ammo: 8 },
+  tcn: { name: 'CAÑÓN', slot: null, tons: 0, heat: 0, cd: 2.2, dmg: 9, range: 300, type: 'shell', speed: 250, color: '#ffaa40', glow: 'o', size: 2, splash: 6, snd: 'ac' },
+  hmsl: { name: 'MISILES GUIADOS', slot: null, tons: 0, heat: 0, cd: 4, dmg: 3, count: 4, range: 260, type: 'missile', speed: 150, guided: true, splash: 6, ammo: 8 },
+  pgun: { name: 'CAÑONES', slot: null, tons: 0, heat: 0, cd: 0.08, dmg: 0.9, range: 190, type: 'shell', speed: 420, color: '#ffe080', glow: 'y', size: 1, spread: 0.03, snd: 'mg' },
+  bomb: { name: 'BOMBAS', slot: null, tons: 0, heat: 0, cd: 1.2, dmg: 16, range: 110, type: 'bomb', splash: 16, ammo: 6 },
+  pmsl: { name: 'MISILES AIRE', slot: null, tons: 0, heat: 0, cd: 3, dmg: 4, count: 2, range: 300, type: 'missile', speed: 190, guided: true, splash: 6, ammo: 6 },
 };
+// vehículos y unidades sin chasis de mech: [arma, grupo] (G1 clic izq, G2 clic der, G3 espacio)
+const VEH = {
+  inf: { name: 'INFANTERIA', cls: 'ESCUADRA DE 4', L: 'I', hp: 40, r: 6, maxSpd: 24, turn: 6, torso: 6, z: 0, value: 30,
+    weapons: [['rifle', 0], ['atr', 1]], d: 'LENTA Y FRAGIL, PERO SE ESCONDE EN EL BOSQUE Y CAPTURA PUNTOS' },
+  tank: { name: 'TANQUE', cls: 'BLINDADO', L: 'T', hp: 95, r: 7, maxSpd: 40, turn: 1.5, torso: 2.2, z: 0, value: 60,
+    weapons: [['tmg', 0], ['tcn', 1]], d: 'TORRETA DE 360 GRADOS Y CAÑON PESADO. RETROCEDE SI VAS HACIA ATRAS' },
+  heli: { name: 'HELICOPTERO', cls: 'ATAQUE', L: 'H', hp: 70, r: 8, maxSpd: 76, turn: 3, torso: 4, z: 22, fly: true, value: 80,
+    weapons: [['tmg', 0], ['hrk', 1], ['hmsl', 2]], d: 'VUELA SOBRE LOS EDIFICIOS Y SE MUEVE EN CUALQUIER DIRECCION' },
+  plane: { name: 'AVION', cls: 'CAZABOMBARDERO', L: 'V', hp: 55, r: 8, maxSpd: 150, minSpd: 70, turn: 1.6, torso: 9, z: 40, fly: true, value: 90,
+    weapons: [['pgun', 0], ['bomb', 1], ['pmsl', 2]], d: 'MUY RAPIDO, NO PUEDE PARARSE: VUELA HACIA EL RATON. W ACELERA, S FRENA' },
+};
+const VEH_IDS = Object.keys(VEH);
+// nombre de cualquier tipo de unidad (chasis de mech o vehículo)
+const unitName = id => VEH[id] ? VEH[id].name : chassisById(id).name;
 const SLOT_NAME = { E: 'ENERGÍA', B: 'BALÍSTICA', M: 'MISILES' };
 const MOUNTS = ['LA', 'LT', 'RT', 'RA'];
 const MOUNT_NAME = { LA: 'BRAZO IZQ', LT: 'TORSO IZQ', RT: 'TORSO DER', RA: 'BRAZO DER' };
@@ -115,7 +137,7 @@ const MODES = [
   { id: 'camp', name: 'CAMPAÑA', d: 'SECTORES CADA VEZ MAS DUROS · MEJORA TU MECH ENTRE MISIONES' },
   { id: 'train', name: 'ENTRENAMIENTO', d: 'PRACTICA LIBRE: DIANAS, LECCIONES Y SIN MUERTE' },
   { id: 'battle', name: 'BATALLA 5 VS 5', d: 'TU ESCUADRA CONTRA OTRA: ASALTO, DEFENSA, CONQUISTA O ESCOLTA' },
-  { id: 'strat', name: 'ESTRATEGIA 6 VS 6', d: 'DIRIGE UNA COMPAÑIA DESDE EL MAPA Y PILOTA CUALQUIER MECH' },
+  { id: 'strat', name: 'ESTRATEGIA', d: 'DIRIGE MECHS, TANQUES, AVIONES E INFANTERIA Y PILOTA CUALQUIERA' },
 ];
 const TEAMCOL = {
   A: { acc: '#3a8ae0', lt: '#8ac8ff', glass: '#50ffd8', name: 'AZUL' },

@@ -2,7 +2,7 @@
 // =====================================================================
 //  Visibilidad e IA (mismas reglas para todos los mechs)
 // =====================================================================
-const eyesOf = e => e.kind === 'mech' || e.kind === 'tank' || e.kind === 'turret' || e.kind === 'heli';
+const eyesOf = e => e.kind !== 'truck' && e.kind !== 'target';
 function visRange(a) { return (a.isPlayer && G.thermal) ? THERMAL_VIS : TIMES[G.timeI].vis; }
 function canSee(a, b) {
   if (!b.alive) return false;
@@ -167,14 +167,14 @@ function updateAI(e, dt) {
   if (vis) {
     d = Math.hypot(tgt.x - e.x, tgt.y - e.y); const lead = d / 240;
     ax = tgt.x + (tgt.vx || 0) * lead * 0.7; ay = tgt.y + (tgt.vy || 0) * lead * 0.7; aimA = Math.atan2(ay - e.y, ax - e.x);
-    if (want == null && Math.abs(wrap(aimA - e.h)) > TORSO_LIMIT * 0.8) { want = aimA; mag = 0.01; }
+    if (want == null && e.kind === 'mech' && Math.abs(wrap(aimA - e.h)) > TORSO_LIMIT * 0.8) { want = aimA; mag = 0.01; }
   }
   driveMech(e, dt, want, mag);
   aimTorso(e, dt, aimA);
   if (vis && e.weapons.length) aiFire(e, tgt, ax, ay, d);
 }
 function aiFire(e, tgt, ax, ay, d) {
-  if (Math.abs(wrap(Math.atan2(ay - e.y, ax - e.x) - e.ta)) > FIRE_ARC * 1.4) return;
+  if (Math.abs(wrap(Math.atan2(ay - e.y, ax - e.x) - e.ta)) > (e.kind === 'plane' ? 0.3 : FIRE_ARC * 1.4)) return;
   if (G.mode === 'train' && !G.trainArmed && e.team === 'B') return;
   // línea de tiro libre de compañeros
   const dx = ax - e.x, dy = ay - e.y, L = Math.hypot(dx, dy) || 1;
@@ -185,7 +185,9 @@ function aiFire(e, tgt, ax, ay, d) {
   for (const w of e.weapons) {
     if (w.cd > 0 || !mountOk(e, w)) continue;
     if (d > w.def.range * PXM) continue;
-    if (w.def.type === 'missile' && e.msl != null && e.msl < 0.5) continue;
+    if (w.def.type === 'missile' && e.kind === 'mech' && e.msl < 0.5) continue;
+    if (w.ammo === 0) continue;
+    if (w.def.type === 'bomb' && tgt.fly) continue;
     if (friend && !(w.def.type === 'missile' && w.def.guided)) continue;
     if (e.kind === 'mech' && (e.heat > 88 || (e.heat > 70 && w.def.heat > 2))) continue;
     fireWeapon(e, w, tgt, ax, ay, spread);
@@ -197,16 +199,31 @@ function updateHeli(e, dt) {
   const ai = e.ai; ai.think -= dt; if (ai.think <= 0) { ai.think = rand(0.28, 0.38); aiThink(e); }
   const tgt = ai.target && ai.target.alive ? ai.target : null, vis = tgt && G.t - ai.seenT < VIS_GRACE;
   let gx = null, gy = null;
-  if (vis) { const a = Math.atan2(e.y - tgt.y, e.x - tgt.x) + e.orbit * 0.6; gx = tgt.x + Math.cos(a) * 85; gy = tgt.y + Math.sin(a) * 85; }
+  const leashed = ai.leash && Math.hypot(e.x - ai.leash.x, e.y - ai.leash.y) > ai.leash.r * 1.3;
+  if (vis && ai.engage && !leashed) { const a = Math.atan2(e.y - tgt.y, e.x - tgt.x) + e.orbit * 0.6; gx = tgt.x + Math.cos(a) * 85; gy = tgt.y + Math.sin(a) * 85; }
   else if (ai.goal) { gx = ai.goal.x; gy = ai.goal.y; }
   let tvx = 0, tvy = 0;
   if (gx != null) { const dx = gx - e.x, dy = gy - e.y, d = Math.hypot(dx, dy); if (d > 8) { const k = Math.min(1, d / 60); tvx = dx / d * e.maxSpd * k; tvy = dy / d * e.maxSpd * k; } }
-  const k = Math.min(1, dt * 1.5); e.vx += (tvx - e.vx) * k; e.vy += (tvy - e.vy) * k;
-  e.x = clamp(e.x + e.vx * dt, 8, world.w * TS - 8); e.y = clamp(e.y + e.vy * dt, 8, world.h * TS - 8);
-  e.spd = Math.hypot(e.vx, e.vy); if (e.spd > 5) e.h += clamp(wrap(Math.atan2(e.vy, e.vx) - e.h), -2 * dt, 2 * dt);
-  e.phase += dt * 30; e.inTrees = false; e.inWater = false;
+  flyHeli(e, dt, tvx, tvy, vis ? Math.atan2(tgt.y - e.y, tgt.x - e.x) : null);
   if (vis) { const d = Math.hypot(tgt.x - e.x, tgt.y - e.y); e.ta = Math.atan2(tgt.y - e.y, tgt.x - e.x); aiFire(e, tgt, tgt.x, tgt.y, d); } else e.ta = e.h;
-  ai.status = vis ? 'COMBATE' : 'PATRULLA';
+  if (!['AVANZANDO', 'MANTENIENDO', 'ATACANDO', 'SIGUIENDO'].includes(ai.status) || vis) ai.status = vis ? 'COMBATE' : 'PATRULLA';
+}
+// ---------- aviones: pasadas de ataque y círculos de espera ----------
+function updatePlane(e, dt) {
+  const ai = e.ai; ai.think -= dt; if (ai.think <= 0) { ai.think = rand(0.28, 0.38); aiThink(e); }
+  const tgt = ai.target && ai.target.alive ? ai.target : null, vis = tgt && G.t - ai.seenT < VIS_GRACE;
+  let gx, gy, thr = 0.55;
+  if (vis && (ai.engage || G.mode !== 'strat')) { gx = tgt.x; gy = tgt.y; thr = 0.8; }
+  else if (ai.goal) { gx = ai.goal.x; gy = ai.goal.y; }
+  else { gx = ai.home.x; gy = ai.home.y; }
+  const d = Math.hypot(gx - e.x, gy - e.y);
+  let want = Math.atan2(gy - e.y, gx - e.x);
+  if (vis && gx === tgt.x && d < 45) ai.passT = 1.4;                  // pasa por encima y sigue
+  if (!(vis && gx === tgt.x) && d < 80) want += e.orbit * 1.35;          // espera dando vueltas
+  if (ai.passT > 0) { ai.passT -= dt; want = e.h; thr = 1; }
+  flyPlane(e, dt, want, thr);
+  if (vis) { const dd = Math.hypot(tgt.x - e.x, tgt.y - e.y); aiFire(e, tgt, tgt.x + (tgt.vx || 0) * dd / 400, tgt.y + (tgt.vy || 0) * dd / 400, dd); }
+  if (!['AVANZANDO', 'MANTENIENDO', 'ATACANDO', 'SIGUIENDO'].includes(ai.status) || vis) ai.status = vis ? 'COMBATE' : 'PATRULLA';
 }
 
 // ---------- vehículos sin piloto ----------
