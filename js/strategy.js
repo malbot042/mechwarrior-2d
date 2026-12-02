@@ -47,7 +47,7 @@ function startStrategy() {
   G.support = { turret: G.support.turret }; spawnSupport('B');
   const fit = Math.min(W / (world.w * TS), H / (world.h * TS));
   const b = world.bases.A;
-  G.strat = { phase: 'deploy', sel: new Set(units().map(u => u.sid)), groups, cam: { x: b.x, y: b.y - 120, s: Math.max(fit, 0.42) }, paused: false, help: true, drag: null, box: null, pan: null, lastKey: null, lastKeyT: 0, mode: null };
+  G.strat = { phase: 'deploy', sel: new Set(units().map(u => u.sid)), groups, cam: { x: b.x, y: b.y - 100, s: Math.max(fit, 0.7) }, paused: false, help: true, drag: null, box: null, pan: null, lastKey: null, lastKeyT: 0, mode: null };
   G.view = 'map';
   msg('DESPLIEGUE', '#7fe6ff', 3.5, 'COLOCA TU EJERCITO Y PULSA ENTER');
 }
@@ -59,7 +59,12 @@ const groupUnits = i => { const g = G.strat.groups[i]; return g ? units().filter
 // conversión mapa ↔ pantalla
 const m2s = (x, y) => { const c = G.strat.cam; return { x: (x - c.x) * c.s + W / 2, y: (y - c.y) * c.s + H / 2 }; };
 const s2m = (x, y) => { const c = G.strat.cam; return { x: (x - W / 2) / c.s + c.x, y: (y - H / 2) / c.s + c.y }; };
-function clampMapCam() { const c = G.strat.cam, fit = Math.min(W / (world.w * TS), H / (world.h * TS)) * 0.95; c.s = clamp(c.s, fit, 1.6); c.x = clamp(c.x, 0, world.w * TS); c.y = clamp(c.y, 0, world.h * TS); }
+function clampMapCam() {
+  // la vista no se sale del mapa (salvo con el zoom mínimo, que lo muestra entero)
+  const c = G.strat.cam, M = world.w * TS, fit = Math.min(W / M, H / (world.h * TS)) * 0.95; c.s = clamp(c.s, fit, 1.6);
+  const hw = W / (2 * c.s), hh = H / (2 * c.s), mh = world.h * TS;
+  c.x = hw * 2 < M ? clamp(c.x, hw, M - hw) : M / 2; c.y = hh * 2 < mh ? clamp(c.y, hh - 30 / c.s, mh - hh + 30 / c.s) : mh / 2;
+}
 function zoomAt(f, sx, sy) { const c = G.strat.cam, before = s2m(sx, sy); c.s *= f; clampMapCam(); const after = s2m(sx, sy); c.x += before.x - after.x; c.y += before.y - after.y; clampMapCam(); }
 function updateMapCamera(dt) {
   if (!G.strat) return;
@@ -159,7 +164,7 @@ function leavePilot(dead) {
 function beginCombat() { G.strat.phase = 'combat'; G.strat.help = false; for (const u of units()) u.ai.cmd = { type: 'hold', x: u.x, y: u.y }; msg('¡COMBATE!', '#ffd23a', 2.5, OBJECTIVES[G.objI].d); SFX.ok(); }
 
 // ---------- entrada del mapa ----------
-function unitAtScreen(sx, sy, list) { let best = null, bd = 10; for (const u of list) { const p = m2s(u.x, u.y), d = Math.hypot(p.x - sx, p.y - sy); if (d < bd) { bd = d; best = u; } } return best; }
+function unitAtScreen(sx, sy, list) { let best = null, bd = Math.max(8, 10 * G.strat.cam.s); for (const u of list) { const p = m2s(u.x, u.y), d = Math.hypot(p.x - sx, p.y - sy); if (d < bd) { bd = d; best = u; } } return best; }
 function knownEnemies() { return ents.filter(e => e.alive && e.team === 'B' && G.t - (e.visA || -9) < VIS_GRACE); }
 function cardRects() { const n = MAX_GROUPS, cw = Math.min(72, (W - 8) / n - 2), y = H - 26; return Array.from({ length: n }, (_, i) => ({ x: 4 + i * (cw + 2), y, w: cw, h: 22, gi: i + 1 })); }
 function updateStrategyInput(dt) {
@@ -171,6 +176,22 @@ function updateStrategyInput(dt) {
   if (mouse.wheel) zoomAt(mouse.wheel > 0 ? 1 / 1.2 : 1.2, mouse.x, mouse.y);
   if (pressed['+'] || pressed['=']) zoomAt(1.2, W / 2, H / 2); if (pressed['-']) zoomAt(1 / 1.2, W / 2, H / 2);
   if (pressed.mmb) S.pan = { x: mouse.x, y: mouse.y }; if (S.pan) { if (!mouse.mdown) S.pan = null; else { S.cam.x -= (mouse.x - S.pan.x) / S.cam.s; S.cam.y -= (mouse.y - S.pan.y) / S.cam.s; S.pan = { x: mouse.x, y: mouse.y }; clampMapCam(); } }
+  // botón derecho: arrastrar desplaza el campo de batalla; un clic sin arrastrar da la orden
+  const mr = miniRect();
+  if (pressed.rmb) S.rd = { x: mouse.x, y: mouse.y, lx: mouse.x, ly: mouse.y, moved: false, shift: K('shift') };
+  if (S.rd) {
+    if (mouse.rdown) {
+      if (!S.rd.moved && Math.hypot(mouse.x - S.rd.x, mouse.y - S.rd.y) > 5) S.rd.moved = true;
+      if (S.rd.moved) { S.cam.x -= (mouse.x - S.rd.lx) / S.cam.s; S.cam.y -= (mouse.y - S.rd.ly) / S.cam.s; clampMapCam(); }
+      S.rd.lx = mouse.x; S.rd.ly = mouse.y;
+    } else {
+      const r = S.rd; S.rd = null;
+      if (!r.moved) { if (S.mode) { S.mode = null; SFX.sw(); } else if (inMini(mr, r.x, r.y)) mapOrder(miniToMap(mr, r.x, r.y), r.shift); else if (r.y < H - 28) mapOrder(s2m(r.x, r.y), r.shift); }
+    }
+  }
+  // minimapa: clic o arrastre con el izquierdo mueve la vista
+  if (pressed.lmb && inMini(mr, mouse.x, mouse.y)) S.miniDrag = true;
+  if (S.miniDrag) { if (!mouse.down) S.miniDrag = false; else { const q = miniToMap(mr, clamp(mouse.x, mr.x, mr.x + mr.w), clamp(mouse.y, mr.y, mr.y + mr.h)); S.cam.x = q.x; S.cam.y = q.y; clampMapCam(); } return; }
   // grupos: número selecciona (doble: centra) · G + número asigna la selección
   for (let i = 1; i <= MAX_GROUPS; i++) if (pressed['' + i]) { if (K('g')) assignGroup(i); else selectGroup(i, K('shift')); }
   if (pressed['0'] || pressed['º'] || pressed['`']) { S.sel = new Set(units().map(u => u.sid)); if (S.lastKey === 0 && G.t - S.lastKeyT < 0.35) centerOn(units()); S.lastKey = 0; S.lastKeyT = G.t; SFX.sw(); }
@@ -198,7 +219,6 @@ function updateStrategyInput(dt) {
   }
   // orden pendiente (ATACAR / DEFENDER): el siguiente clic marca el destino; clic derecho cancela
   if (S.mode && S.phase === 'combat') {
-    if (pressed.rmb) { S.mode = null; SFX.sw(); return; }
     if (pressed.lmb) { mapOrder(m, K('shift'), S.mode); if (!K('shift')) S.mode = null; return; }
   }
   // ratón en el mapa
@@ -229,7 +249,6 @@ function updateStrategyInput(dt) {
     }
     S.box = null;
   }
-  if (pressed.rmb) mapOrder(m, K('shift'));
 }
 function setMode(md) { const S = G.strat; if (!S.sel.size) { msg('SELECCIONA UNIDADES', '#ff9a3a', 1.2); SFX.deny(); return; } S.mode = S.mode === md ? null : md; SFX.sw(); }
 function mapButtons() {
@@ -265,64 +284,58 @@ function mapOrder(m, add, mode) {
 }
 
 // ---------- dibujo del mapa táctico ----------
+// la misma vista cenital que al pilotar (mundo, sprites, luz y niebla de guerra), con zoom,
+// y encima las marcas de mando: selección, grupos, órdenes y zonas
 function drawStrategyMap() {
   const S = G.strat, c = S.cam;
-  ctx.fillStyle = '#05080a'; ctx.fillRect(0, 0, W, H);
-  const tl = m2s(0, 0), sw = world.w * TS * c.s, sh = world.h * TS * c.s;
-  ctx.imageSmoothingEnabled = c.s < 0.9; ctx.drawImage(world.canvas, tl.x, tl.y, sw, sh); ctx.drawImage(world.decal, tl.x, tl.y, sw, sh); ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = 'rgba(0,20,10,0.35)'; ctx.fillRect(tl.x, tl.y, sw, sh);
-  if (TIMES[G.timeI].dark > 0.5) { ctx.fillStyle = 'rgba(0,0,20,0.35)'; ctx.fillRect(tl.x, tl.y, sw, sh); }
-  // rejilla táctica (cada 200 m)
-  ctx.fillStyle = 'rgba(120,255,160,0.07)';
-  for (let x = 0; x <= world.w * TS; x += 100) { const p = m2s(x, 0); ctx.fillRect(Math.round(p.x), tl.y, 1, sh); }
-  for (let y = 0; y <= world.h * TS; y += 100) { const p = m2s(0, y); ctx.fillRect(tl.x, Math.round(p.y), sw, 1); }
+  G.cam.x = c.x - W / (2 * c.s); G.cam.y = c.y - H / (2 * c.s);
+  drawWorld(c.s);
   const circ = (x, y, r, col, dash, fill) => { const p = m2s(x, y); ctx.beginPath(); ctx.arc(p.x, p.y, r * c.s, 0, 6.283); if (fill) { ctx.fillStyle = fill; ctx.fill(); } ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]); };
   // zona de despliegue
   if (S.phase === 'deploy') { const b = world.bases.A; circ(b.x, b.y, DEPLOY_R, (G.t * 3 | 0) % 2 ? '#7fe6ff' : '#3a7a9a', [4, 3], 'rgba(90,180,255,0.08)'); const p = m2s(b.x, b.y - DEPLOY_R); text('ZONA DE DESPLIEGUE', p.x, p.y - 8, '#7fe6ff', 1, 'center'); }
-  // objetivos
-  drawObjectivesMap(circ);
-  // restos
-  for (const w of wrecks) { const p = m2s(w.x, w.y); ctx.fillStyle = '#3a3a3a'; ctx.fillRect(Math.round(p.x) - 2, Math.round(p.y) - 2, 4, 4); }
-  // disparos
-  for (const b of beams) { const a = m2s(b.x0, b.y0), z = m2s(b.x1, b.y1); ctx.strokeStyle = b.col; ctx.globalAlpha = b.life / b.max; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(z.x, z.y); ctx.stroke(); } ctx.globalAlpha = 1;
-  for (const q of projs) { if (q.delay > 0) continue; const p = m2s(q.x, q.y); ctx.fillStyle = q.type === 'missile' || q.type === 'bomb' ? '#ffd0a0' : q.col; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
-  for (const f of flashes) { if (f.r < 30) continue; const p = m2s(f.x, f.y); ctx.globalAlpha = f.life / f.max; ctx.fillStyle = '#ffb040'; ctx.beginPath(); ctx.arc(p.x, p.y, f.r * c.s * 0.15 + 1, 0, 6.283); ctx.fill(); } ctx.globalAlpha = 1;
-  // zonas defendidas y unidad seleccionada: alcances
+  // nombres de los objetivos
+  for (const q of world.points) { const p = m2s(q.x, q.y); text(q.name, p.x, p.y - CAP_R * c.s - 8, capColor(q), 1, 'center'); }
+  if (world.extract) { const p = m2s(world.extract.x, world.extract.y); text('EXTRACCION', p.x, p.y - 14, '#6dff4a', 1, 'center'); }
+  // zonas defendidas y alcances de una unidad seleccionada
   const sel = selUnits(), drawn = new Set();
-  for (const u of sel) { const cm = u.ai.cmd; if (cm && cm.type === 'defend') { const k = Math.round(cm.x) + ',' + Math.round(cm.y); if (!drawn.has(k)) { drawn.add(k); circ(cm.x, cm.y, cm.r, 'rgba(255,210,58,0.7)', [4, 3], 'rgba(255,210,58,0.06)'); } } }
+  for (const u of sel) { const cm = u.ai.cmd; if (cm && cm.type === 'defend') { const k = Math.round(cm.x) + ',' + Math.round(cm.y); if (!drawn.has(k)) { drawn.add(k); circ(cm.x, cm.y, cm.r, 'rgba(255,210,58,0.8)', [4, 3], 'rgba(255,210,58,0.06)'); } } }
   if (sel.length === 1) { const u = sel[0]; circ(u.x, u.y, visRange(u), 'rgba(127,230,255,0.35)', [2, 3]); circ(u.x, u.y, u.maxRange, 'rgba(255,210,58,0.35)', [5, 3]); }
-  // líneas de órdenes (una por orden distinta)
+  // líneas de órdenes
   for (const u of sel) { const cm = u.ai.cmd, p0 = m2s(u.x, u.y); if (!cm) continue;
     if (cm.type === 'move' || cm.type === 'amove') { ctx.strokeStyle = cm.type === 'amove' ? '#ff9a3a' : '#7fe6ff'; ctx.globalAlpha = 0.6; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(p0.x, p0.y); for (let i = cm.i; i < cm.path.length; i++) { const q = m2s(cm.path[i].x, cm.path[i].y); ctx.lineTo(q.x, q.y); } ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; const q = m2s(cm.fx, cm.fy); ctx.fillStyle = ctx.strokeStyle; ctx.fillRect(Math.round(q.x) - 1, Math.round(q.y) - 1, 3, 3); }
     else if (cm.type === 'attack' && cm.target && cm.target.alive) { const lk = G.t - (cm.target.visA || -9) < VIS_GRACE ? cm.target : (cm.target.lastKnown || cm.target), q = m2s(lk.x, lk.y); ctx.strokeStyle = '#ff5a3a'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(q.x, q.y); ctx.stroke(); ctx.setLineDash([]); }
     else if (cm.type === 'hold') { const q = m2s(cm.x, cm.y); ctx.strokeStyle = '#ffd23a'; ctx.strokeRect(Math.round(q.x) - 3, Math.round(q.y) - 3, 6, 6); } }
-  // camiones
-  for (const t of G.trucks) { if (!t.alive) continue; const p = m2s(t.x, t.y); ctx.fillStyle = '#000'; ctx.fillRect(Math.round(p.x) - 4, Math.round(p.y) - 3, 8, 6); ctx.fillStyle = '#8ac8ff'; ctx.fillRect(Math.round(p.x) - 3, Math.round(p.y) - 2, 6, 4); }
-  // enemigos: detectados o fantasma en la última posición conocida
+  // enemigos: marca roja si se ven; fantasma en la última posición conocida
   for (const e of ents) {
     if (e.team !== 'B' || !e.alive) continue;
     const seen = G.t - (e.visA || -9) < VIS_GRACE;
-    if (seen) drawDiamond(m2s(e.x, e.y), e, false);
+    if (seen) { if (c.s < 0.7) drawDiamond(m2s(e.x, e.y - e.r - 6), e, false); }
     else if (e.lastKnown && G.t - e.lastKnown.t < GHOST_TIME) drawDiamond(m2s(e.lastKnown.x, e.lastKnown.y), e, true);
   }
-  // unidades propias (y el apoyo sin número)
-  for (const u of units()) drawUnitIcon(u, S.sel.has(u.sid));
+  // unidades propias: selección, grupo y salud
+  for (const u of units()) drawUnitMark(u, S.sel.has(u.sid));
   if (S.ping) { const p = m2s(S.ping.x, S.ping.y), r = (0.6 - S.ping.t) * 30; ctx.strokeStyle = S.ping.c; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.283); ctx.stroke(); }
   // caja de selección
   if (S.box) { const b = S.box; ctx.strokeStyle = '#7dff3a'; ctx.setLineDash([2, 2]); ctx.strokeRect(Math.min(b.x0, mouse.x) + 0.5, Math.min(b.y0, mouse.y) + 0.5, Math.abs(mouse.x - b.x0), Math.abs(mouse.y - b.y0)); ctx.setLineDash([]); }
   drawMissionBar(); drawCards(); drawMapButtons(); drawSelection();
+  const mm = miniRect(); drawMinimap(mm.x, mm.y, mm.w, W / c.s, H / c.s);
   if (S.help) drawMapHelp();
   else text('F1 / I: AYUDA', 4, 24, '#4a7a5a');
   if (S.phase === 'deploy') { text('DESPLIEGUE', W / 2, H - 50, '#7fe6ff', 2, 'center'); text('ARRASTRA LAS UNIDADES O CLIC DERECHO. ENTER: COMBATE', W / 2, H - 38, '#c8d0c0', 1, 'center'); }
   else if (S.paused && (G.t * 2 | 0) % 2) text('PAUSA TÁCTICA', W / 2, 30, '#7fe6ff', 2, 'center');
   drawMsg();
   // cursor (con la orden pendiente)
-  const mx = Math.round(mouse.x), my = Math.round(mouse.y), en = knownEnemies().find(e => { const p = m2s(e.x, e.y); return Math.hypot(p.x - mx, p.y - my) < 10; });
+  const mx = Math.round(mouse.x), my = Math.round(mouse.y), en = knownEnemies().find(e => { const p = m2s(e.x, e.y); return Math.hypot(p.x - mx, p.y - my) < Math.max(8, e.r * c.s * 1.3); });
   const cc = S.mode === 'amove' ? '#ff9a3a' : S.mode === 'defend' ? '#ffd23a' : en && S.sel.size ? '#ff5a3a' : '#7dff3a';
+  if (S.rd && S.rd.moved) { ctx.fillStyle = '#7fe6ff'; ctx.fillRect(mx - 3, my - 3, 7, 1); ctx.fillRect(mx - 3, my + 3, 7, 1); ctx.fillRect(mx - 3, my - 3, 1, 7); ctx.fillRect(mx + 3, my - 3, 1, 7); return; }
   ctx.fillStyle = cc; ctx.fillRect(mx - 5, my, 4, 1); ctx.fillRect(mx + 2, my, 4, 1); ctx.fillRect(mx, my - 5, 1, 4); ctx.fillRect(mx, my + 2, 1, 4);
   if (S.mode) text(S.mode === 'amove' ? 'ATACAR AQUI' : 'DEFENDER AQUI', mx + 7, my + 4, cc);
   else if (en && S.sel.size) text('ATACAR ' + en.name, mx + 7, my + 4, cc);
 }
+// minimapa del mapa táctico (abajo a la derecha): clic izquierdo lleva la vista, clic derecho da la orden allí
+function miniRect() { const w = Math.min(104, Math.round(H * 0.32)), h = Math.round(world.h * w / world.w); return { x: W - w - 6, y: H - 30 - h - 4, w, h }; }
+const inMini = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+const miniToMap = (r, x, y) => ({ x: (x - r.x) / r.w * world.w * TS, y: (y - r.y) / r.h * world.h * TS });
 function drawDiamond(p, e, ghost) {
   const x = Math.round(p.x), y = Math.round(p.y), r = e.kind === 'mech' ? 5 : 4, L = unitLetter(e);
   ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath();
@@ -330,16 +343,15 @@ function drawDiamond(p, e, ghost) {
   ctx.fillStyle = '#3a0a06'; ctx.fill(); ctx.strokeStyle = '#ff5a3a'; ctx.stroke();
   if (L) text(L, x, y - 2, '#ffb0a0', 1, 'center', null);
 }
-function drawUnitIcon(u, sel) {
-  const p = m2s(u.x, u.y), x = Math.round(p.x), y = Math.round(p.y), gi = groupOf(u.sid), gc = gi ? GROUP_COL[gi - 1] : '#8a8a8a';
-  if (sel) { ctx.strokeStyle = '#7dff3a'; ctx.strokeRect(x - 6.5, y - 5.5, 13, 12); }
-  ctx.fillStyle = '#000'; ctx.fillRect(x - 5, y - 4, 10, 9); ctx.fillStyle = u.fly ? '#1a3a70' : '#123a6a'; ctx.fillRect(x - 4, y - 3, 8, 7);
-  if (u.fly) { ctx.fillStyle = '#8ac8ff'; ctx.fillRect(x - 4, y - 5, 8, 1); }
-  ctx.fillStyle = gc; ctx.fillRect(x - 4, y - 3, 1, 7);
-  text(unitLetter(u), x + 1, y - 2, sel ? '#ffffff' : '#c8e8ff', 1, 'center', null);
-  if (gi) text('' + gi, x + 7, y - 6, gc, 1, 'left', null);
-  const a = hpFrac(u); bar(x - 5, y + 6, 10, 1, a, a > 0.5 ? '#7dff3a' : a > 0.25 ? '#ffd23a' : '#ff3a3a', '#300');
-  if (u.isPlayer) text('TU', x, y + 8, '#7dff3a', 1, 'center');
+function drawUnitMark(u, sel) {
+  const c = G.strat.cam, p = m2s(u.x, u.y - (u.fly ? (u.kind === 'plane' ? 10 : 6) : 0)), x = Math.round(p.x), y = Math.round(p.y), gi = groupOf(u.sid), gc = gi ? GROUP_COL[gi - 1] : '#8a8a8a';
+  const r = Math.max(5, Math.round(u.r * c.s * 1.3));
+  if (sel) { ctx.fillStyle = '#7dff3a'; for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.fillRect(x + dx * r - (dx > 0 ? 2 : 0), y + dy * r, 3, 1); ctx.fillRect(x + dx * r, y + dy * r - (dy > 0 ? 2 : 0), 1, 3); } }
+  // con poco zoom, la letra del tipo; el número de grupo sólo si hay sitio o está seleccionada
+  if (c.s < 0.45) text(unitLetter(u), x, y - r - 7, '#c8e8ff', 1, 'center');
+  else if (gi && (c.s >= 0.8 || (sel && G.strat.sel.size <= 6))) text('' + gi, x + r + 2, y - r - 1, gc, 1, 'left');
+  const a = hpFrac(u); if (sel || a < 0.99) bar(x - r, y + r + 2, r * 2, 1, a, a > 0.5 ? '#7dff3a' : a > 0.25 ? '#ffd23a' : '#ff3a3a', '#300');
+  if (u.isPlayer) text('TU', x, y + r + 5, '#7dff3a', 1, 'center');
 }
 const unitLetter = u => u.kind === 'mech' ? u.ch.L : VEH[u.kind] ? VEH[u.kind].L : u.kind === 'turret' ? 'X' : '';
 // salud de cualquier unidad (0-1)
@@ -374,8 +386,8 @@ function stratGroupRows() {
 }
 function drawMapHelp() {
   const L = G.strat.phase === 'deploy'
-    ? [['ARRASTRAR', 'COLOCAR UNIDAD'], ['CLIC DER', 'COLOCAR SELECCION EN FORMACION'], ['CLIC / CAJA', 'SELECCIONAR'], ['1-9 · 0', 'GRUPO · TODAS'], ['G + 1-9', 'CREAR GRUPO CON LA SELECCION'], ['RUEDA · WASD', 'ZOOM · MOVER VISTA'], ['ENTER', 'COMENZAR COMBATE']]
-    : [['1-9 · 0', 'SELECCIONAR GRUPO (2 VECES: CENTRAR) · TODAS'], ['CLIC UNIDAD', 'SU GRUPO (OTRA VEZ / ALT: SOLO ELLA)'], ['CAJA · MAYUS', 'SELECCIONAR · AÑADIR'], ['G + 1-9', 'CREAR GRUPO CON LA SELECCION'], ['CLIC DER', 'MOVER EN FORMACION / ATACAR UN ENEMIGO'], ['Q + CLIC', 'ATACAR ZONA: AVANZAN COMBATIENDO'], ['E + CLIC', 'DEFENDER ZONA: LA PROTEGEN JUNTOS'], ['MAYUS+CLIC DER', 'PUNTO DE RUTA'], ['H · L', 'MANTENER · LIBRE ACCION'], ['ESPACIO', 'PAUSA TACTICA'], ['ENTER · DOBLE CLIC', 'PILOTAR'], ['WASD · BORDES', 'MOVER LA VISTA (RUEDA: ZOOM)']];
+    ? [['ARRASTRAR', 'COLOCAR UNIDAD'], ['CLIC DER', 'COLOCAR SELECCION EN FORMACION'], ['CLIC / CAJA', 'SELECCIONAR'], ['1-9 · 0', 'GRUPO · TODAS'], ['G + 1-9', 'CREAR GRUPO CON LA SELECCION'], ['RUEDA · ARRASTRAR DER', 'ZOOM · MOVER VISTA'], ['ENTER', 'COMENZAR COMBATE']]
+    : [['1-9 · 0', 'SELECCIONAR GRUPO (2 VECES: CENTRAR) · TODAS'], ['CLIC UNIDAD', 'SU GRUPO (OTRA VEZ / ALT: SOLO ELLA)'], ['CAJA · MAYUS', 'SELECCIONAR · AÑADIR'], ['G + 1-9', 'CREAR GRUPO CON LA SELECCION'], ['CLIC DER', 'MOVER EN FORMACION / ATACAR UN ENEMIGO'], ['Q + CLIC', 'ATACAR ZONA: AVANZAN COMBATIENDO'], ['E + CLIC', 'DEFENDER ZONA: LA PROTEGEN JUNTOS'], ['MAYUS+CLIC DER', 'PUNTO DE RUTA'], ['H · L', 'MANTENER · LIBRE ACCION'], ['ESPACIO', 'PAUSA TACTICA'], ['ENTER · DOBLE CLIC', 'PILOTAR'], ['ARRASTRAR CLIC DER', 'MOVER EL CAMPO DE BATALLA'], ['WASD · BORDES · MINIMAPA', 'MOVER LA VISTA (RUEDA: ZOOM)']];
   box(4, 22, 226, L.length * 8 + 8);
   L.forEach((l, i) => { text(l[0], 8, 27 + i * 8, '#7fe6ff'); text(l[1], 84, 27 + i * 8, '#c8d0c0'); });
 }

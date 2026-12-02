@@ -215,7 +215,8 @@ function setupObjectiveState() {
   // en asalto el enemigo defiende con torretas: tiene un 20 % menos de refuerzos
   G.tickets = { A: 10, B: G.objId === 'asalto' ? Math.round(G.enemyTickets * 0.8) : G.enemyTickets }; G.timeLimit = OBJECTIVES[G.objI].time;
   if (G.objId === 'asalto' || G.objId === 'defensa') G.cap = { prog: 0, contested: false, att: 0, def: 0 };
-  if (G.objId === 'conquista') G.cq = { bar: [0, 0, 0], owner: [null, null, null], score: { A: 0, B: 0 }, acc: 0 };
+  // más puntos en el mapa (estrategia) => más puntos para ganar
+  if (G.objId === 'conquista') { const n = world.points.length; G.cq = { bar: Array(n).fill(0), owner: Array(n).fill(null), score: { A: 0, B: 0 }, acc: 0, goal: Math.round(250 * n / 3 / 10) * 10 }; }
   if (G.objId === 'escolta' && world.route) {
     const r0 = world.route[0];
     for (let i = 0; i < 3; i++) { const t = makeTruck('A', r0.x, r0.y + i * 34, i); ents.push(t); G.trucks.push(t); }
@@ -300,8 +301,8 @@ function updateBattle(dt) {
       if (prev !== q.owner[i]) { if (q.owner[i] === 'A') { SFX.capture(); msg(p.name + ' CAPTURADO', '#7fe6ff', 2); } else if (q.owner[i] === 'B') { SFX.radio(); msg('EL ENEMIGO TOMA ' + p.name, '#ff6a3a', 2); } else msg(p.name + ' NEUTRAL', '#c8d0c0', 1.5); }
     });
     G.cq.acc += dt; while (G.cq.acc >= 1) { G.cq.acc--; for (const ow of G.cq.owner) if (ow) G.cq.score[ow]++; }
-    if (G.cq.score.A >= 250) return endMission(true, 'LLEGÁIS A 250 PUNTOS');
-    if (G.cq.score.B >= 250) return endMission(false, 'EL ENEMIGO LLEGA A 250 PUNTOS');
+    if (G.cq.score.A >= G.cq.goal) return endMission(true, 'LLEGÁIS A ' + G.cq.goal + ' PUNTOS');
+    if (G.cq.score.B >= G.cq.goal) return endMission(false, 'EL ENEMIGO LLEGA A ' + G.cq.goal + ' PUNTOS');
   }
   if (o === 'escolta') {
     if (G.missionT >= G.convoyT && !G.convoyMsg) { G.convoyMsg = true; msg('EL CONVOY SE PONE EN MARCHA', '#7fe6ff', 2.2); SFX.radio(); }
@@ -407,7 +408,7 @@ function updateMission(dt) {
       if (e.visA && G.t - e.visA < VIS_GRACE) e.lastKnown = { x: e.x, y: e.y, t: G.t };
     }
     if (!player || !player.alive || G.view !== 'pilot') setJetSound(false);
-    separate(); updateProjs(dt); updateVisibility(dt); updateFx(dt);
+    separate(); updateProjs(dt); updateVisibility(dt); updateFx(dt); updateLanes(dt);
     if (G.mode === 'train') updateTraining(dt); else { updateBattle(dt); updateSupport(dt); }
     let n = 0; if (player && player.alive) for (const e of ents) if (e.alive && e.team !== 'A' && e.kind === 'mech' && Math.hypot(e.x - player.x, e.y - player.y) < 260) n++;
     G.inten += (clamp(n / 4, 0, 1) - G.inten) * Math.min(1, dt * 1.5);

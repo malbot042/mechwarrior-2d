@@ -123,7 +123,8 @@ function walkLine(x0, y0, x1, y1, r) {
 
 // ---------- generación ----------
 function genWorld(type, seed, opts) {
-  const big = opts.mode !== 'train', w = big ? 100 : 72, h = big ? 100 : 72;
+  // estrategia: mapa más grande para maniobrar con un ejército
+  const big = opts.mode !== 'train', w = opts.mode === 'strat' ? 128 : big ? 100 : 72, h = w;
   world = makeWorld(w, h, type, seed); astarInit();
   const R = mulberry(seed), t = world.t, ht = world.ht, hp = world.hp, bid = world.bid;
   let nb = 1;
@@ -190,17 +191,26 @@ function setupLayout(R, opts) {
   if (opts.mode === 'train') {
     const c = pt(w >> 1, h >> 1); world.bases.A = c; world.bases.B = pt(w >> 1, 8); clearCircle(c.tx, c.ty, 9); return;
   }
-  const obj = opts.obj;
-  world.bases.A = pt(snap(w >> 1), h - 8); world.bases.B = pt(snap(w >> 1), 8);
+  // todo el mapa en juego: las bases no están en el centro (simétricas por un giro de 180°),
+  // los objetivos se reparten y hay tres caminos (dos flancos y el centro)
+  const obj = opts.obj, strat = opts.mode === 'strat', ax = Math.round(w * (0.22 + R() * 0.56)), X = f => Math.round(w * f), Y = f => Math.round(h * f);
+  world.bases.A = pt(snap(ax), h - 8); world.bases.B = pt(snap(w - 1 - ax), 8);
   if (obj === 'escolta') world.bases.B = pt(w - 9, snap(h >> 1) + (city ? 0 : 0));
-  if (obj === 'asalto') world.points = [{ ...pt(w >> 1, Math.round(h * 0.36)), name: 'ALFA' }];
-  if (obj === 'defensa') world.points = [{ ...pt(w >> 1, Math.round(h * 0.64)), name: 'ALFA' }];
-  if (obj === 'conquista') world.points = [{ ...pt(Math.round(w * 0.2), h >> 1), name: 'ALFA' }, { ...pt(w >> 1, h >> 1), name: 'BRAVO' }, { ...pt(Math.round(w * 0.8), h >> 1), name: 'CHARLIE' }];
+  const side = R() < 0.5 ? -1 : 1;
+  if (obj === 'asalto') world.points = [{ ...pt(X(0.5 + side * (0.12 + R() * 0.22)), Y(0.3 + R() * 0.1)), name: 'ALFA' }];
+  if (obj === 'defensa') world.points = [{ ...pt(X(0.5 + side * (0.12 + R() * 0.22)), Y(0.6 + R() * 0.1)), name: 'ALFA' }];
+  if (obj === 'conquista') {
+    const P = [[0.15, 0.6, 'ALFA'], [0.5, 0.5, 'BRAVO'], [0.85, 0.4, 'CHARLIE']];
+    if (strat) P.push([0.28, 0.2, 'DELTA'], [0.72, 0.8, 'ECHO']);
+    const flip = R() < 0.5;   // espejo horizontal (sigue siendo justo para los dos bandos)
+    world.points = P.map(([x, y, name]) => ({ ...pt(X(flip ? 1 - x : x), Y(y)), name }));
+  }
   if (city) for (const p of world.points) { p.tx = Math.round((p.tx - 6) / P) * P + 6; p.ty = Math.round((p.ty - 6) / P) * P + 6; p.x = p.tx * TS + 8; p.y = p.ty * TS + 8; }
   clearCircle(world.bases.A.tx, world.bases.A.ty, 8); clearCircle(world.bases.B.tx, world.bases.B.ty, 8);
   for (const p of world.points) clearCircle(p.tx, p.ty, 5);
-  // conexiones garantizadas
+  // conexiones garantizadas: a cada objetivo y tres caminos entre las bases (flanco izquierdo, centro y flanco derecho)
   for (const p of [...world.points, world.bases.B]) carveRoad(world.bases.A.tx, world.bases.A.ty, p.tx, p.ty, 1, false);
+  if (obj !== 'escolta') for (const f of [0.1, 0.9]) { const mx = X(f), my = h >> 1; clearCircle(mx, my, 3, false); carveRoad(world.bases.A.tx, world.bases.A.ty, mx, my, 1, false); carveRoad(mx, my, world.bases.B.tx, world.bases.B.ty, 1, false); }
   if (obj === 'escolta') {
     const sx = world.bases.A.tx, ex = city ? snap(Math.round(w * 0.3)) : Math.round(w * 0.3);
     const way = city ? [[sx, h - 12], [sx, h >> 1], [ex, h >> 1], [ex, 9]] : [[sx, h - 12], [sx + rint(-10, 10), Math.round(h * 0.66)], [ex + rint(-6, 6), Math.round(h * 0.38)], [ex, 9]];

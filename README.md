@@ -87,6 +87,7 @@ En el hangar, la fila CHASIS recorre los cuatro mechs y después los vehículos:
   - VALLE FLUVIAL: ríos, lagos y arboledas.
   - BOSQUE BOREAL: bosque denso con un río.
   - CIUDAD EN RUINAS: calles, plazas y edificios destructibles de 8 a 38 m.
+- **Todo el mapa en juego:** las bases no están enfrentadas por el centro (son simétricas por un giro de 180°), los objetivos se reparten por el mapa (en estrategia, conquista tiene 5 puntos: ALFA a ECHO, y para ganar hacen falta más puntos) y hay tres caminos entre las bases: los dos flancos y el centro. La IA se acerca por carriles distintos, cada bando cambia su eje de ataque cada minuto o así y en conquista cada unidad prefiere un punto distinto, así que las escaramuzas se reparten en lugar de concentrarse en el centro.
 - **Hora:** día, atardecer o noche. De noche hay focos y luz dinámica.
 - **Escenario destructible:** los edificios se derrumban y los árboles caen al pasar o al recibir disparos.
 - **IA con las mismas reglas que el jugador:**
@@ -141,6 +142,8 @@ Desde el menú (O) o la pausa: volumen general y de música, intensidad del efec
 
 ## Estrategia
 
+Se juega con **la misma vista cenital que el resto de modos** (mundo, sprites, luz y niebla de guerra), con zoom, y encima las marcas de mando. El mapa es más grande (256 m más por lado) para maniobrar.
+
 Mandas un **ejército de 16 unidades** organizado en grupos, contra 6 mechs enemigos, su ejército (tanques, infantería, helicópteros y, según la dificultad, aviones) y sus torretas.
 
 | Grupo | Unidades |
@@ -161,10 +164,11 @@ Mandas un **ejército de 16 unidades** organizado en grupos, contra 6 mechs enem
    - **E + clic (DEFENDER):** el grupo toma posiciones alrededor del punto y sale a combatir a quien entre en un radio de 200 m, para volver luego a su puesto.
    - **H** mantener posición (disparan sin moverse) y **L** libre acción.
    - Un grupo en marcha va a la velocidad de su unidad de tierra más lenta, para llegar junto. Los refuerzos que despliegan se unen a la orden de su grupo.
-4. **Mapa táctico:** espacio es la pausa táctica; Enter o doble clic pilotan la unidad, y Enter vuelve al mapa. Rueda para zoom; WASD, los bordes de la pantalla o el botón central mueven la vista; C centra y F1 / I muestra la ayuda.
-5. **Niebla de guerra:** sólo ves a los enemigos que alguna unidad tuya ve. Al perderlos queda un rombo con **?** en su última posición conocida.
+4. **Mover el campo de batalla:** arrastra con el botón derecho (un clic sin arrastrar es una orden), lleva el ratón a los bordes, usa WASD o el botón central, o haz clic en el **minimapa** (clic derecho en el minimapa ordena ir allí). Rueda para zoom y C para centrar en la selección.
+5. **Mapa táctico:** espacio es la pausa táctica; Enter o doble clic pilotan la unidad, y Enter vuelve al mapa; F1 / I muestra la ayuda.
+6. **Niebla de guerra:** sólo ves a los enemigos que alguna unidad tuya ve. Al perderlos queda un rombo con **?** en su última posición conocida.
 
-Las tarjetas inferiores muestran cada grupo: unidades vivas, salud media y orden dominante. En el mapa, cada unidad lleva la letra de su tipo (L/M/P/A mechs, T tanque, H helicóptero, V avión, I infantería), una franja y un número con el color de su grupo, y una raya encima si vuela. Al pilotar, el panel lateral resume el estado de los grupos.
+Las tarjetas inferiores muestran cada grupo: unidades vivas, salud media y orden dominante. En el mapa, las unidades seleccionadas llevan esquinas verdes, su número de grupo y su salud; con poco zoom se marca la letra de su tipo (L/M/P/A mechs, T tanque, H helicóptero, V avión, I infantería). Al pilotar, el panel lateral resume el estado de los grupos.
 
 ## Estructura
 

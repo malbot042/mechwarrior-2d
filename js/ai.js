@@ -128,9 +128,11 @@ function defaultGoal(e) {
     ai.pointT -= 0.3;
     const mine = i => G.cq && G.cq.owner[i] === e.team;
     if (ai.point < 0 || ai.pointT <= 0 || (mine(ai.point) && Math.random() < 0.3)) {
-      ai.pointT = rand(8, 14);
-      let i = nearestPoint(e, (p, k) => !mine(k));
-      if (i < 0 || Math.random() < 0.2) i = Math.random() * P.length | 0;
+      ai.pointT = rand(12, 20);
+      // cada unidad tiene un punto preferido (el bando lo rota con su eje de ataque): el ejército se reparta por el mapa
+      const pref = ((ai.slot | 0) + laneShift[e.team] * 2 + (e.team === 'B' ? 1 : 0)) % P.length;
+      let i = !mine(pref) || Math.random() < 0.5 ? pref : nearestPoint(e, (p, k) => !mine(k));
+      if (i < 0 || Math.random() < 0.1) i = Math.random() * P.length | 0;
       ai.point = i;
     }
     const q = aroundPoint(P[ai.point], 30, seed); ai.goal = { x: q.x, y: q.y, r: 10 }; ai.leash = { x: P[ai.point].x, y: P[ai.point].y, r: 130 }; ai.status = 'AL PUNTO';
@@ -145,6 +147,29 @@ function defaultGoal(e) {
     for (const o of ents) { if (!o.alive || o.team === e.team || o.kind === 'target' || o.done) continue; const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < kd) { kd = d; k = o; } }
     if (k && !ai.leash && ai.status !== 'AL PUNTO') { ai.goal = { x: k.x, y: k.y, r: 40 }; ai.status = 'BUSCANDO'; }
   }
+  laneRoute(e);
+}
+// ---------- flancos: cada unidad se acerca por un carril (izquierda, centro o derecha) ----------
+// así los combates se reparten por todo el mapa en lugar de concentrarse en el centro.
+// Cada bando cambia su eje de ataque de vez en cuando.
+const laneShift = { A: 0, B: 0 }; let laneT = 0;
+function updateLanes(dt) { laneT -= dt; if (laneT <= 0) { laneT = rand(50, 80); laneShift.A = rint(0, 2); laneShift.B = rint(0, 2); } }
+function laneRoute(e) {
+  const ai = e.ai, g = ai.goal;
+  if (!g || e.kind === 'plane' || e.kind === 'turret' || (ai.target && G.t - ai.seenT < VIS_GRACE)) return;
+  if (ai.leash && Math.hypot(e.x - ai.leash.x, e.y - ai.leash.y) < ai.leash.r * 1.6) return;   // ya está en su zona
+  const key = Math.round(g.x / 96) + ',' + Math.round(g.y / 96);
+  if (ai.laneKey !== key) {
+    ai.laneKey = key; ai.laneWp = null;
+    const lane = ((ai.slot + laneShift[e.team]) % 3) - 1, dx = g.x - e.x, dy = g.y - e.y, d = Math.hypot(dx, dy);
+    if (lane && d > 260) {
+      const off = lane * Math.min(world.w * TS * 0.32, d * 0.5), mx = (e.x + g.x) / 2 - dy / d * off, my = (e.y + g.y) / 2 + dx / d * off, M = world.w * TS;
+      ai.laneWp = { x: clamp(mx, M * 0.07, M * 0.93), y: clamp(my, M * 0.07, M * 0.93) };
+    }
+  }
+  const w = ai.laneWp; if (!w) return;
+  if (Math.hypot(w.x - e.x, w.y - e.y) < 60) { ai.laneWp = null; return; }
+  ai.goal = { x: w.x, y: w.y, r: 40 }; ai.status = 'FLANQUEANDO';
 }
 
 function updateAI(e, dt) {

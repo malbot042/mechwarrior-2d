@@ -118,8 +118,8 @@ function drawPickup(p) {
   else { ctx.fillRect(x, y - 3, 1, 7); ctx.fillRect(x - 3, y, 7, 1); ctx.fillRect(x - 2, y - 2, 1, 1); ctx.fillRect(x + 2, y - 2, 1, 1); ctx.fillRect(x - 2, y + 2, 1, 1); ctx.fillRect(x + 2, y + 2, 1, 1); }
   LIT.push({ x: p.x, y: p.y, r: 22, i: 0.5, c: p.type === 'rep' ? 'g' : 'b', ci: 0.2 });
 }
-function drawMinimap(x, y) {
-  const mw = 72, k = mw / world.w, mh = Math.round(world.h * k);
+function drawMinimap(x, y, mw = 72, vw = W, vh = H) {
+  const k = mw / world.w, mh = Math.round(world.h * k);
   box(x - 2, y - 2, mw + 4, mh + 4, 'rgba(0,10,4,0.85)');
   ctx.globalAlpha = 0.85; ctx.imageSmoothingEnabled = false; ctx.drawImage(world.mini, x, y, mw, mh); ctx.globalAlpha = 1;
   const dot = (wx, wy, c, s = 2) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x + wx / TS * k - s / 2), Math.round(y + wy / TS * k - s / 2), s, s); };
@@ -127,7 +127,7 @@ function drawMinimap(x, y) {
   if (world.extract) dot(world.extract.x, world.extract.y, (G.t * 3 | 0) % 2 ? '#6dff4a' : '#2a7d14', 4);
   for (const p of pickups) dot(p.x, p.y, '#ffd23a', 1);
   for (const e of ents) { if (!e.alive || e === player) continue; if (e.team === 'A') dot(e.x, e.y, e.kind === 'truck' ? '#c8e8ff' : '#5aa0ff'); else if (shouldDraw(e)) dot(e.x, e.y, (G.t * 6 | 0) % 2 ? '#ff3a3a' : '#a01010'); }
-  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.strokeRect(Math.round(x + G.cam.x / TS * k) + 0.5, Math.round(y + G.cam.y / TS * k) + 0.5, Math.round(W / TS * k), Math.round(H / TS * k));
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.strokeRect(Math.round(x + G.cam.x / TS * k) + 0.5, Math.round(y + G.cam.y / TS * k) + 0.5, Math.round(vw / TS * k), Math.round(vh / TS * k));
   if (player && player.alive && (G.t * 4 | 0) % 2) dot(player.x, player.y, '#ffffff', 3);
 }
 function drawTargetEnt(e, x, y, opt = {}) {
@@ -158,11 +158,19 @@ function shouldDraw(o) {
   if (o.team === 'A' || G.mode === 'train') return true;
   return visToA(o);
 }
-function drawWorld() {
+// el mismo mundo para todos los modos; en estrategia se dibuja con escala (zoom del mapa táctico)
+function drawWorld(scale = 1) {
+  if (scale === 1) return drawWorldView();
+  const sW = W, sH = H; W = sW / scale; H = sH / scale;
+  if (lightC.width < Math.ceil(W) || lightC.height < Math.ceil(H)) { lightC.width = Math.ceil(W); lightC.height = Math.ceil(H); }
+  ctx.save(); ctx.scale(scale, scale);
+  try { return drawWorldView(true); } finally { ctx.restore(); W = sW; H = sH; }
+}
+function drawWorldView(map) {
   LIT.length = 0;
-  const sx = (Math.random() - 0.5) * G.shake * 2, sy = (Math.random() - 0.5) * G.shake * 2;
+  const sh = map ? 0 : G.shake, sx = (Math.random() - 0.5) * sh * 2, sy = (Math.random() - 0.5) * sh * 2;
   G.kx *= 0.8; G.ky *= 0.8;
-  const cx = Math.round(G.cam.x + sx + G.kx), cy = Math.round(G.cam.y + sy + G.ky);
+  const cx = map ? G.cam.x : Math.round(G.cam.x + sx + G.kx), cy = map ? G.cam.y : Math.round(G.cam.y + sy + G.ky);
   const th = G.thermal;
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   ctx.save(); ctx.translate(-cx, -cy);
@@ -294,11 +302,6 @@ function drawObjectivesWorld() {
     text('EXTRACCION', e.x, e.y - 30, '#6dff4a', 1, 'center'); LIT.push({ x: e.x, y: e.y, r: 60, i: 0.6, c: 'g', ci: 0.15 });
   }
 }
-function drawObjectivesMap(circ) {
-  for (const t of ['A', 'B']) { const b = world.bases[t]; if (!b || G.mode === 'train') continue; const p = m2s(b.x, b.y); ctx.strokeStyle = TEAMCOL[t].acc; ctx.strokeRect(Math.round(p.x) - 6.5, Math.round(p.y) - 6.5, 13, 13); text(t === 'A' ? 'BASE' : 'ENEMIGO', p.x, p.y + 9, TEAMCOL[t].lt, 1, 'center'); }
-  for (const p of world.points) { const c = capColor(p); circ(p.x, p.y, CAP_R, c, [4, 3], 'rgba(255,255,255,0.05)'); const q = m2s(p.x, p.y); text(p.name, q.x, q.y - 3, c, 1, 'center'); }
-  if (world.route && G.objId === 'escolta') { ctx.strokeStyle = 'rgba(138,200,255,0.5)'; ctx.setLineDash([3, 3]); ctx.beginPath(); world.route.forEach((p, i) => { const q = m2s(p.x, p.y); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.stroke(); ctx.setLineDash([]); const q = m2s(world.extract.x, world.extract.y); ctx.strokeStyle = '#6dff4a'; ctx.strokeRect(Math.round(q.x) - 5.5, Math.round(q.y) - 5.5, 11, 11); text('EXTRACCION', q.x, q.y + 8, '#6dff4a', 1, 'center'); }
-}
 
 // ---------- HUD ----------
 const fmtT = s => { s = Math.max(0, Math.ceil(s)); return (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0'); };
@@ -317,7 +320,7 @@ function drawMissionBar() {
   const aliveA = ents.filter(e => e.alive && e.team === 'A' && e.spec).length, aliveB = ents.filter(e => e.alive && e.team === 'B' && e.spec).length;
   text('REF ' + G.tickets.A + ' · ' + aliveA, W / 2 - 92, 21, '#8ac8ff'); text(aliveB + ' · ' + G.tickets.B + ' REF', W / 2 + 92, 21, '#ff9a80', 1, 'right');
   if (G.cap) { const c = G.cap.contested ? ((G.t * 4 | 0) % 2 ? '#ff9a2a' : '#7a4a10') : G.objId === 'asalto' ? '#5aa0ff' : '#ff5a3a'; bar(W / 2 - 40, 13, 80, 5, G.cap.prog, c, '#1a1a1a'); text(G.cap.contested ? 'DISPUTADO' : 'ALFA ' + Math.round(G.cap.prog * 100) + '%', W / 2, 20, c, 1, 'center'); }
-  if (G.cq) { world.points.forEach((p, i) => { const x = W / 2 - 30 + i * 22, ow = G.cq.owner[i], c = ow === 'A' ? '#5aa0ff' : ow === 'B' ? '#ff5a3a' : '#8a8a8a'; ctx.fillStyle = c; ctx.fillRect(x, 12, 16, 8); ctx.fillStyle = '#000'; ctx.fillRect(x + 1, 13, 14, 6); text(p.name[0], x + 8, 13, c, 1, 'center', null); }); text('' + G.cq.score.A, W / 2 - 40, 13, '#8ac8ff', 1, 'right'); text('' + G.cq.score.B, W / 2 + 40, 13, '#ff9a80'); }
+  if (G.cq) { const n = world.points.length, x0 = W / 2 - (n * 18 - 2) / 2; world.points.forEach((p, i) => { const x = x0 + i * 18, ow = G.cq.owner[i], c = ow === 'A' ? '#5aa0ff' : ow === 'B' ? '#ff5a3a' : '#8a8a8a'; ctx.fillStyle = c; ctx.fillRect(x, 12, 16, 8); ctx.fillStyle = '#000'; ctx.fillRect(x + 1, 13, 14, 6); text(p.name[0], x + 8, 13, c, 1, 'center', null); }); text('' + G.cq.score.A, x0 - 4, 13, '#8ac8ff', 1, 'right'); text('' + G.cq.score.B, x0 + n * 18 + 2, 13, '#ff9a80'); }
   if (G.objId === 'escolta') { const R = world.route, live = G.trucks.filter(t => t.alive && !t.done), lead = live[0]; const prog = lead ? lead.wp / R.length : G.delivered ? 1 : 0; bar(W / 2 - 40, 13, 80, 4, prog, '#8ac8ff', '#1a1a1a'); text('LLEGAN ' + G.delivered + '/2  PERDIDOS ' + G.lost, W / 2, 19, '#c8d0c0', 1, 'center');
     G.trucks.forEach((t, i) => { const x = W / 2 + 100, y = 4 + i * 8; text('C' + (i + 1), x, y, t.done ? '#7dff3a' : t.alive ? '#8ac8ff' : '#5a2a2a'); if (t.alive) bar(x + 10, y + 1, 24, 3, t.hp / t.maxHp, '#8ac8ff', '#200'); else text(t.done ? 'OK' : 'X', x + 12, y, t.done ? '#7dff3a' : '#ff3a3a'); }); }
 }
