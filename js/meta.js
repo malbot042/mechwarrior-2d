@@ -128,6 +128,7 @@ function drawLB(x, y, n) {
 // ---------- opciones ----------
 function optRows() {
   return [{ id: 'vol', n: 'VOLUMEN' }, { id: 'mus', n: 'MUSICA' }, { id: 'crt', n: 'EFECTO CRT' }, { id: 'pal', n: 'PALETA' }, { id: 'zoom', n: 'ZOOM' }, { id: 'mini', n: 'MINIMAPA' },
+    { id: 'pointer', n: 'PUNTERO RATON' }, { id: 'autoFire', n: 'MODO AUTO (ESPACIO=TODO)' },
     ...KEY_ACTIONS.map(a => ({ id: 'key', a: a[0], n: a[1] })), { id: 'reset', n: 'RESTABLECER TECLAS' }, { id: 'back', n: '<< VOLVER' }];
 }
 function openOptions(from) { G.optFrom = from; G.optSel = 0; G.rebind = null; G.state = 'options'; SFX.sw(); }
@@ -137,6 +138,8 @@ function optChange(r, d) {
   else if (r.id === 'pal') { PALI = (PALI + d + PALETTES.length) % PALETTES.length; store.set('pal', PALI); }
   else if (r.id === 'zoom') setZoom(clamp(ZI + d, 0, ZOOMS.length - 1));
   else if (r.id === 'mini') { OPTS.mini = !OPTS.mini; saveOpts(); }
+  else if (r.id === 'pointer') { OPTS.pointer = !OPTS.pointer; saveOpts(); }
+  else if (r.id === 'autoFire') { OPTS.autoFire = !OPTS.autoFire; saveOpts(); }
   else return;
   SFX.sw();
 }
@@ -165,7 +168,7 @@ function updateOptions() {
   const mx = umx(), my = umy(), ri = Math.floor((my - 24) / 10);
   if (mx > 90 && mx < UW - 90 && ri >= 0 && ri < n) {
     if (mouse.moved > 0 && !TOUCH) G.optSel = ri;
-    if (pressed.lmb) { G.optSel = ri; const r = rows[ri]; if (['vol', 'mus', 'crt', 'zoom', 'pal'].includes(r.id)) optChange(r, mx < 240 ? -1 : 1); else optActivate(r); }
+    if (pressed.lmb) { G.optSel = ri; const r = rows[ri]; if (['vol', 'mus', 'crt', 'zoom', 'pal'].includes(r.id)) optChange(r, mx < 240 ? -1 : 1); else if (r.id === 'mini' || r.id === 'pointer' || r.id === 'autoFire') optChange(r, 1); else optActivate(r); }
   }
 }
 function drawOptions() {
@@ -177,6 +180,8 @@ function drawOptions() {
     let v = '';
     if (r.id === 'vol' || r.id === 'mus' || r.id === 'crt') { v = '< ' + '#'.repeat(OPTS[r.id]) + '-'.repeat(10 - OPTS[r.id]) + ' >'; }
     else if (r.id === 'pal') v = '< ' + PALETTES[PALI][0] + ' >'; else if (r.id === 'zoom') v = '< ' + ZOOMS[ZI][2] + ' >'; else if (r.id === 'mini') v = OPTS.mini ? 'SI' : 'NO';
+    else if (r.id === 'pointer') v = OPTS.pointer ? 'ON' : 'OFF';
+    else if (r.id === 'autoFire') v = OPTS.autoFire ? 'ON (ESPACIO)' : 'OFF';
     else if (r.id === 'key') v = G.rebind === r.a ? ((G.t * 4 | 0) % 2 ? 'PULSA UNA TECLA...' : '') : keyName(KEYMAP[r.a]);
     text(r.n, 96, y + 2, r.id === 'back' || r.id === 'reset' ? '#7fe6ff' : sel ? '#fff' : '#a8c0a8');
     if (v) text(v, UW - 96, y + 2, r.id === 'key' ? '#ffd23a' : '#e8f0d0', 1, 'right');

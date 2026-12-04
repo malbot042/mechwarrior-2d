@@ -89,7 +89,7 @@ const SCORCH = radial('0,0,0', 0.4);
 
 // ---------- audio (sintetizado, sin ficheros) ----------
 // opciones persistentes: volumen general y de música (0-10), intensidad del CRT (0-10), minimapa
-const OPTS = Object.assign({ vol: 8, mus: 6, crt: 10, mini: true }, store.get('opts', {}));
+const OPTS = Object.assign({ vol: 8, mus: 6, crt: 10, mini: true, pointer: true, autoFire: true }, store.get('opts', {}));
 function saveOpts() { store.set('opts', OPTS); applyVolume(); }
 const AU = { ctx: null, on: store.get('sound', true), jetG: null, hitT: 0 };
 function applyVolume() { if (AU.master) AU.master.gain.value = AU.on ? 0.55 * OPTS.vol / 8 : 0; }

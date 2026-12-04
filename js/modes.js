@@ -41,13 +41,13 @@ function updatePlayer(dt) {
   if (kx || ky) { aimMode = 'keys'; G.keyAim = Math.atan2(ky, kx); keyFire = true; }
   if (pad && pad.aimMag > 0.35) { aimMode = 'pad'; G.keyAim = Math.atan2(pad.ay, pad.ax); G.track = false; }
   if (TOUCH && TCH.fire) { aimMode = 'touch'; G.keyAim = TCH.aim; keyFire = true; G.track = false; }
-  if (mouse.moved > 6 && !TOUCH) { aimMode = 'mouse'; if (G.track) { G.track = false; G.lock = null; } }
+  if (OPTS.pointer && (mouse.moved > 6 || mouse.down || mouse.rdown) && !TOUCH) { aimMode = 'mouse'; if (G.track && mouse.moved > 6) { G.track = false; G.lock = null; } }
   if (PA('lock') || pressed.tab) lockNearest();
   if (PA('track')) { if (G.track) { G.track = false; G.lock = null; msg('SEGUIMIENTO DESACTIVADO', '#7fe6ff', 1); } else lockNearest(); }
   if (G.track && G.lock && (!G.lock.alive || !visToPlayer(G.lock))) { G.track = false; G.lock = null; msg('BLANCO PERDIDO', '#ff9a3a', 1.2); }
   let tgt = null, ax, ay;
   if (G.track && G.lock) { tgt = G.lock; ax = tgt.x; ay = tgt.y; }
-  else if (aimMode === 'mouse') {
+  else if (aimMode === 'mouse' && OPTS.pointer) {
     ax = mouse.x + G.cam.x; ay = mouse.y + G.cam.y;
     let bd = 1e9; for (const o of ents) { if (!o.alive || o.team === p.team || o.done || o.kind === 'truck' && o.team === p.team) continue; const d = Math.hypot(o.x - ax, o.y - ay); if (d < o.r + 6 && d < bd && visToPlayer(o)) { bd = d; tgt = o; } }
   } else {
@@ -93,12 +93,17 @@ function updatePlayer(dt) {
   const off = p.kind === 'plane' ? 0 : Math.abs(wrap(aimA - p.ta)), outArc = p.kind === 'mech' && Math.abs(wrap(aimA - p.h)) > TORSO_LIMIT + FIRE_ARC * 0.5;
   G.fireState = p.shutdown > 0 ? 'OFF' : outArc ? 'ARC' : off > FIRE_ARC ? 'TURNING' : tgt ? 'READY' : 'FREE';
   if (p.shutdown > 0) return;
-  const g1 = (mouse.down && !TOUCH) || KA('mg') || keyFire || K('padg1');
-  // botón derecho mantenido: el cañón dispara solo en cuanto recarga · espacio: andanada de misiles al punto apuntado
-  const g2 = mouse.rdown || KA('cannon') || K('k') || K('padg2') || TCH.g2;
-  const g3 = KA('missiles') || K('e') || K('l') || K('padg3') || TCH.g3;
+  // disparo: modo automático = barra espaciadora dispara todo lo disponible según blanco seleccionado
+  const spaceAll = OPTS.autoFire && (KA('missiles') || K('padg3') || TCH.g3);
+  if (spaceAll && !G.lock && !G.hover && (PA('missiles') || pressed.padg3)) { const v = visibleEnemies().sort((a,b)=>dist(a,player)-dist(b,player)); if (v.length) { G.lock=v[0]; G.track=true; SFX.lock(); tgt=G.lock; ax=tgt.x; ay=tgt.y; G.hover=tgt; G.aimX=ax; G.aimY=ay; } }
+  const missileOnly = !spaceAll && (K('e') || K('l'));
+  const g1 = (OPTS.pointer && mouse.down && !TOUCH) || KA('mg') || keyFire || K('padg1') || spaceAll;
+  const g2 = (OPTS.pointer && mouse.rdown) || KA('cannon') || K('k') || K('padg2') || TCH.g2 || spaceAll;
+  const g3 = spaceAll || missileOnly || (!OPTS.autoFire && KA('missiles'));
   if ((g1 || g2 || g3) && (G.fireState === 'READY' || G.fireState === 'FREE')) {
-    if (g1) fireGroup(p, 0, gunTgt, gx, gy); if (g2) fireGroup(p, 1, p.kind === 'plane' ? null : tgt, ax, ay); if (g3) fireGroup(p, 2, tgt, ax, ay);
+    if (g1) fireGroup(p, 0, gunTgt, gx, gy);
+    if (g2) fireGroup(p, 1, p.kind === 'plane' ? null : tgt, ax, ay);
+    if (g3) fireGroup(p, 2, tgt, ax, ay);
   }
 }
 function updateCamera(dt, snap) {
@@ -124,7 +129,7 @@ function resetWorldState() {
   ents = []; projs = []; beams = []; parts = []; flashes = []; popups = []; wrecks = []; pods = [];
   player = null; G.lock = null; G.track = false; G.hover = null; G.thermal = false; G.score = 0; G.kills = 0; G.missionT = 0; G.respawns = [];
   G.msgT = 0; G.ejectT = 0; G.squadOrder = 'free'; G.squadTarget = null; G.squadPoint = -1; G.trucks = []; G.cap = null; G.cq = null; G.view = 'pilot'; G.strat = null;
-  G.delivered = 0; G.lost = 0; G.result = null; G.inten = 0; aimMode = TOUCH ? 'touch' : 'mouse';
+  G.delivered = 0; G.lost = 0; G.result = null; G.inten = 0; aimMode = TOUCH ? 'touch' : (OPTS.pointer ? 'mouse' : 'keys');
 }
 function playerSpec() { const h = loadHangar(); return { chId: h.ch, cfg: h.cfg, upg: true }; }
 function freeSpot(cx, cy, r, R) {

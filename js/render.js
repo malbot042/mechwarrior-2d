@@ -450,6 +450,41 @@ function drawSidePanel(x, y) {
     text(nm, x + 3, yy, '#a8c0a8'); bar(x + 58, yy + 1, 22, 3, hpFrac(r.u), '#7dff3a', '#200'); text(r.u.ai ? r.u.ai.status : '', x + 133, yy, '#8ac8ff', 1, 'right');
   });
 }
+function drawTelemetry() {
+  const p = player; if (!p || !p.alive) return;
+  const y = H - 8;
+  ctx.fillStyle = 'rgba(0,10,4,0.72)'; ctx.fillRect(0, H - 12, W, 12);
+  ctx.fillStyle = '#1d3a1d'; ctx.fillRect(0, H - 12, W, 1);
+  const spd = Math.round(Math.abs(p.spd) / SPD * 4.5);
+  const hdg = ((Math.round((p.h * 180 / Math.PI) % 360) + 360) % 360);
+  const arm = p.kind === 'mech' ? Math.round(Object.values(p.armor).reduce((a, b) => a + b, 0) / Object.values(p.maxArmor).reduce((a, b) => a + b, 0) * 100) : Math.round(p.hp / p.maxHp * 100);
+  const tgt = (G.track && G.lock) || G.hover;
+  const tDist = tgt ? Math.round(Math.hypot(tgt.x - p.x, tgt.y - p.y) / PXM) : null;
+  const tBrg = tgt ? ((Math.round((Math.atan2(tgt.y - p.y, tgt.x - p.x) * 180 / Math.PI) % 360) + 360) % 360) : null;
+  let x = 4;
+  text(`SPD ${spd}`, x, y, '#a8c0a8'); x += 44;
+  text(`HDG ${String(hdg).padStart(3, '0')}`, x, y, '#a8c0a8'); x += 48;
+  text(`ARM ${arm}%`, x, y, arm < 30 ? '#ff5a3a' : arm < 60 ? '#ffd23a' : '#7dff3a'); x += 46;
+  if (p.kind === 'mech') { text(`CAL ${Math.round(p.heat)}%`, x, y, p.heat > 85 ? '#ff3a3a' : p.heat > 65 ? '#ffd23a' : '#a8c0a8'); x += 46; }
+  else if (p.fly) { text(`ALT ${Math.round(p.z)}M`, x, y, '#7fe6ff'); x += 46; }
+  // weapon readiness
+  const gReady = g => p.weapons.some(w => w.g === g && w.cd <= 0 && mountOk(p, w));
+  const gHas = g => p.weapons.some(w => w.g === g && mountOk(p, w));
+  const wLabel = (g, n) => { if (!gHas(g)) return [n + ':---', '#4a2a2a']; return gReady(g) ? [n + ':RDY', '#7dff3a'] : [n + ':...', '#8a8a5a']; };
+  for (const [g, n] of [[0, 'MG'], [1, 'CN'], [2, 'MSL']]) { const [s, c] = wLabel(g, n); text(s, x, y, c); x += 46; }
+  // target
+  if (tgt) {
+    const tName = (tgt.name || tgt.kind || 'BLANCO').slice(0, 8);
+    text(`TGT ${tName} ${tDist}M BRG ${String(tBrg).padStart(3, '0')}`, x, y, G.track ? '#ff9a6a' : '#ffd23a');
+  } else {
+    text('TGT: SIN BLANCO [Q]', x, y, '#6a7a6a');
+  }
+  // mode right side
+  const mode = OPTS.autoFire ? 'AUTO [ESP]' : 'MANUAL';
+  text(mode, W - 4, y, OPTS.autoFire ? '#7dff3a' : '#ffd23a', 1, 'right');
+  if (G.track) text('TRK', W - 58, y, '#ff6a6a', 1, 'right');
+}
+
 function drawHUD() {
   const p = player;
   drawMissionBar();
@@ -458,14 +493,15 @@ function drawHUD() {
     drawMsg(); return;
   }
   if (p.kind === 'mech') drawDoll(4, 4); else drawVehStatus(4, 4); drawRadar(); drawSidePanel(W - 140, 86);
-  drawWeapons(4, H - p.weapons.length * 8 - 10);
+  drawWeapons(4, H - p.weapons.length * 8 - 24);
   if (G.mode !== 'train') { for (const q of world.points) edgeMarker(q.x, q.y, q.name, capColor(q)); if (world.extract) edgeMarker(world.extract.x, world.extract.y, 'EXTRACCION', '#6dff4a'); const lead = G.trucks.find(t => t.alive && !t.done); if (lead) edgeMarker(lead.x, lead.y, 'CONVOY', '#8ac8ff'); }
   if (G.track && G.lock) edgeMarker(G.lock.x, G.lock.y, 'BLANCO', '#ff3a3a');
-  if (OPTS.mini && G.mode !== 'train') drawMinimap(TOUCH ? 6 : W - 78, TOUCH ? 108 : H - 22 - Math.round(world.h * 72 / world.w));
+  if (OPTS.mini && G.mode !== 'train') drawMinimap(TOUCH ? 6 : W - 78, TOUCH ? 108 : H - 34 - Math.round(world.h * 72 / world.w));
   drawReticle();
-  const mode = G.track ? 'SEGUIMIENTO [R]' : aimMode === 'keys' ? 'APUNTADO CON FLECHAS [R]' : aimMode === 'pad' ? 'APUNTADO CON MANDO' : aimMode === 'touch' ? 'APUNTADO TACTIL' : 'APUNTADO CON RATON [R]';
-  text(mode, W - 4, H - 10, '#4a7a5a', 1, 'right');
-  if (G.thermal) text('TERMICA [V]', W - 4, H - 18, '#ff6ae0', 1, 'right');
+  const mode = G.track ? 'SEGUIMIENTO [R]' : aimMode === 'keys' ? 'APUNTADO CON FLECHAS [R]' : aimMode === 'pad' ? 'APUNTADO CON MANDO' : aimMode === 'touch' ? 'APUNTADO TACTIL' : (OPTS.pointer ? 'APUNTADO CON RATON [R]' : 'TECLADO/MANDO [Q FIJA]');
+  if (G.thermal) text('TERMICA [V]', W - 4, H - 22, '#ff6ae0', 1, 'right');
+  text(mode, W - 4, H - 30, '#4a7a5a', 1, 'right');
+  drawTelemetry();
   if (G.ejectT > 0) { text('EYECCION', W / 2, H * 0.62, '#ff6a3a', 1, 'center'); bar(W / 2 - 30, H * 0.62 + 8, 60, 4, G.ejectT / 1.2, '#ff6a3a', '#300'); }
   if (p.shutdown > 0) { text('APAGADO · REINICIO EN ' + p.shutdown.toFixed(1) + 'S', W / 2, H * 0.6, '#ff3a3a', 2, 'center'); crtStatic = 0.18; }
   else if (p.heat > 85 && (G.t * 3 | 0) % 2) text('¡CALOR CRITICO!', W / 2, H * 0.6, '#ff3a3a', 1, 'center');
