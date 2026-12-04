@@ -62,6 +62,8 @@ function makeTarget(x, y, o = {}) {
 const isMech = e => e && e.kind === 'mech';
 const mountOk = (e, w) => e.kind !== 'mech' || w.mount === 'T' || e.armor[w.mount] > 0;
 const enemyOf = (a, b) => a.team !== b.team;
+function armorFrac(u) { let a = 0, m = 0; for (const s of SECTIONS) { a += u.armor[s]; m += u.maxArmor[s]; } return Math.min(u.armor.CT / u.maxArmor.CT, u.armor.LEGS / u.maxArmor.LEGS, a / m * 1.2); }
+const hpFrac = u => u.kind === 'mech' ? armorFrac(u) : u.hp / u.maxHp;
 
 // boca del arma (montura respecto al torso)
 const MOUNT_OFF = { LA: [0.5, -0.98], LT: [0.25, -0.56], RT: [0.25, 0.56], RA: [0.5, 0.98], T: [0.9, 0] };
@@ -108,9 +110,19 @@ function driveMech(e, dt, want, mag = 1) {
   }
   const jetOn = e.kind === 'mech' && e.jet && e.fuel > 0 && powered && e.jump > 0;
   if (jetOn) {
-    if (!e.air) { e.vz = 4; const imp = e.maxSpd * 0.35, ia = e.spd > 4 ? Math.atan2(e.vy, e.vx) : e.h; e.vx += Math.cos(ia) * imp; e.vy += Math.sin(ia) * imp; e.air = true; }
-    e.vz = Math.min(15, e.vz + (30 + 10 * e.jump - GRAV) * dt);
-    e.fuel = Math.max(0, e.fuel - dt / ((1.4 + 0.8 * e.jump) * (e.fuelMul || 1))); e.heat += 14 * dt; e.landT = 0;
+    if (!e.air) {
+      e.vz = 8; // despegue más decidido para salvar obstáculos
+      const imp = e.maxSpd * 0.85, ia = e.spd > 4 ? Math.atan2(e.vy, e.vx) : e.h;
+      e.vx += Math.cos(ia) * imp; e.vy += Math.sin(ia) * imp;
+      e.air = true; e.landT = 0;
+    }
+    e.vz = Math.min(18, e.vz + (34 + 12 * e.jump - GRAV) * dt);
+    // impulso horizontal sostenido en salto (escape/avance), controlable con WASD
+    const ia = want != null ? want : (e.spd > 2 ? Math.atan2(e.vy, e.vx) : e.h);
+    const boost = e.maxSpd * (want != null ? 1.05 : 0.85);
+    e.vx = approach(e.vx, Math.cos(ia) * boost, 22 * dt);
+    e.vy = approach(e.vy, Math.sin(ia) * boost, 22 * dt);
+    e.fuel = Math.max(0, e.fuel - dt / ((1.4 + 0.8 * e.jump) * (e.fuelMul || 1))); e.heat += 12 * dt; e.landT = 0;
     if (Math.random() < dt * 40) for (const s of [-1, 1]) { const bx = e.x - Math.cos(e.ta) * e.r * 0.5 - Math.sin(e.ta) * s * e.r * 0.4, by = e.y - Math.sin(e.ta) * e.r * 0.5 + Math.cos(e.ta) * s * e.r * 0.4; parts.push({ x: bx, y: by, vx: rand(-10, 10), vy: rand(-10, 10), life: rand(0.2, 0.4), max: 0.4, c: pick(['#fff3b0', '#ffc040', '#ff7a20']), sz: 2, drag: 3, glow: true, z: e.z }); }
   }
   e.jetVis = jetOn;
@@ -128,8 +140,16 @@ function driveMech(e, dt, want, mag = 1) {
   e.landT += dt; if (!e.air && e.landT > 0.8) e.fuel = Math.min(1, e.fuel + 0.45 * dt);
   const r = moveCircle(e, e.vx * dt, e.vy * dt);
   e.blocked = r.hx || r.hy;
-  if (e.air || e.kind === 'mech') { if (r.hx) e.vx = 0; if (r.hy) e.vy = 0; if (e.kind === 'mech' && !e.air) e.spd = Math.hypot(e.vx, e.vy); }  // desliza por las paredes
-  else if (e.blocked) e.spd *= 0.6;
+  if (e.air) {
+    // en el aire mantiene impulso para poder saltar por encima de edificios/obstáculos
+    if (r.hx) e.vx *= 0.75;
+    if (r.hy) e.vy *= 0.75;
+  } else if (e.kind === 'mech') {
+    // en suelo desliza por paredes, pero si está activando salto no mata el avance
+    if (r.hx) e.vx = jetOn ? e.vx * 0.85 : 0;
+    if (r.hy) e.vy = jetOn ? e.vy * 0.85 : 0;
+    e.spd = Math.hypot(e.vx, e.vy);
+  } else if (e.blocked) e.spd *= 0.6;
   const tt = tAt(e.x, e.y); const wasWater = e.inWater;
   e.inWater = tt === T_WA && e.z < 1; e.inTrees = tt === T_TR;
   if (e.inWater && !wasWater) { SFX.splash(vol(e.x, e.y)); splash(e.x, e.y, 10); }

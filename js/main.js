@@ -36,7 +36,7 @@ function render() {
   else if (G.state === 'initials') { drawTitleBG(); ui(drawInitials); drawCursor(); }
   else if (G.state === 'options' && G.optFrom !== 'pause') { drawTitleBG(); ui(drawOptions); drawCursor(); }
   else {
-    if (G.view === 'map' && G.strat) drawStrategyMap(); else { drawWorld(); drawHUD(); }
+    drawWorld(); drawHUD();
     if (G.state === 'pause') { ui(drawPause); drawCursor(); }
     if (G.state === 'options') { ui(drawOptions); drawCursor(); }
     if (G.state === 'result') { ui(drawResult); drawCursor(); }
@@ -61,8 +61,6 @@ function frame(now) {
   const scr = q.get('screen'); if (scr === 'hangar' || scr === 'armory' || scr === 'options' || scr === 'menu') { const i = MODES.findIndex(x => x.id === q.get('mode')); if (i >= 0) G.modeI = i; G.state = scr; if (scr === 'options') G.optFrom = 'menu'; return; }
   const i = MODES.findIndex(x => x.id === q.get('demo')); if (i < 0) return;
   G.modeI = i; startMission();
-  if (q.get('combat') && G.strat) beginCombat();
-  if (q.get('pilot') && G.strat) pilot(unitBySid(+q.get('pilot')) || units()[0]);
   if (q.get('thermal')) G.thermal = true;
   for (let i = 0, n = +(q.get('warp') || 0); i < n && G.state === 'play'; i++) { update(1 / 60); pressed = {}; mouse.moved = 0; }
   if (q.get('dbg')) setInterval(() => { const p = player; document.title = p ? JSON.stringify({ spd: p.spd, vx: p.vx, vy: p.vy, x: p.x, y: p.y, z: p.z, h: p.h, ta: p.ta, air: p.air, mx: mouse.x, my: mouse.y }) : 'no player'; }, 300);

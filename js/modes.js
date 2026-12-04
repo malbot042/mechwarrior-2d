@@ -32,13 +32,12 @@ function fireGroup(p, g, tgt, ax, ay) {
 }
 function updatePlayer(dt) {
   const p = player;
-  let mx = (KA('right') ? 1 : 0) - (KA('left') ? 1 : 0), my = (KA('down') ? 1 : 0) - (KA('up') ? 1 : 0);
+  let mx = (KA('right') ? 1 : 0) - (KA('left') ? 1 : 0);
+  let my = (KA('down') ? 1 : 0) - (KA('up') ? 1 : 0);
   if (pad) { mx += pad.mx; my += pad.my; } if (TOUCH) { mx += TCH.mx; my += TCH.my; }
   const mm = Math.min(1, Math.hypot(mx, my)), want = mm > 0.15 ? Math.atan2(my, mx) : null;
-  // apuntado
-  let kx = (K('arrowright') ? 1 : 0) - (K('arrowleft') ? 1 : 0), ky = (K('arrowdown') ? 1 : 0) - (K('arrowup') ? 1 : 0), keyFire = false;
-  if (G.track) { if (pressed.arrowright) cycleTarget(1); if (pressed.arrowleft) cycleTarget(-1); kx = ky = 0; }
-  if (kx || ky) { aimMode = 'keys'; G.keyAim = Math.atan2(ky, kx); keyFire = true; }
+  // apuntado (sin ratón: Q fija blanco, R seguimiento, ESPACIO dispara todo en auto)
+  const keyFire = false;
   if (pad && pad.aimMag > 0.35) { aimMode = 'pad'; G.keyAim = Math.atan2(pad.ay, pad.ax); G.track = false; }
   if (TOUCH && TCH.fire) { aimMode = 'touch'; G.keyAim = TCH.aim; keyFire = true; G.track = false; }
   if (OPTS.pointer && (mouse.moved > 6 || mouse.down || mouse.rdown) && !TOUCH) { aimMode = 'mouse'; if (G.track && mouse.moved > 6) { G.track = false; G.lock = null; } }
@@ -94,12 +93,15 @@ function updatePlayer(dt) {
   G.fireState = p.shutdown > 0 ? 'OFF' : outArc ? 'ARC' : off > FIRE_ARC ? 'TURNING' : tgt ? 'READY' : 'FREE';
   if (p.shutdown > 0) return;
   // disparo: modo automático = barra espaciadora dispara todo lo disponible según blanco seleccionado
-  const spaceAll = OPTS.autoFire && (KA('missiles') || K('padg3') || TCH.g3);
-  if (spaceAll && !G.lock && !G.hover && (PA('missiles') || pressed.padg3)) { const v = visibleEnemies().sort((a,b)=>dist(a,player)-dist(b,player)); if (v.length) { G.lock=v[0]; G.track=true; SFX.lock(); tgt=G.lock; ax=tgt.x; ay=tgt.y; G.hover=tgt; G.aimX=ax; G.aimY=ay; } }
-  const missileOnly = !spaceAll && (K('e') || K('l'));
-  const g1 = (OPTS.pointer && mouse.down && !TOUCH) || KA('mg') || keyFire || K('padg1') || spaceAll;
-  const g2 = (OPTS.pointer && mouse.rdown) || KA('cannon') || K('k') || K('padg2') || TCH.g2 || spaceAll;
-  const g3 = spaceAll || missileOnly || (!OPTS.autoFire && KA('missiles'));
+  const spaceHeld = K(' ') || K('padg3') || TCH.g3;
+  const spaceAll = OPTS.autoFire && spaceHeld;
+  if (spaceAll && !G.lock && !G.hover && (pressed[' '] || pressed.padg3)) {
+    const v = visibleEnemies().sort((a, b) => dist(a, player) - dist(b, player));
+    if (v.length) { G.lock = v[0]; G.track = true; SFX.lock(); tgt = G.lock; ax = tgt.x; ay = tgt.y; G.hover = tgt; G.aimX = ax; G.aimY = ay; }
+  }
+  const g1 = (OPTS.pointer && mouse.down && !TOUCH) || KA('mg') || K('padg1') || spaceAll;
+  const g2 = (OPTS.pointer && mouse.rdown) || KA('cannon') || K('padg2') || TCH.g2 || spaceAll;
+  const g3 = KA('missiles') || spaceAll;
   if ((g1 || g2 || g3) && (G.fireState === 'READY' || G.fireState === 'FREE')) {
     if (g1) fireGroup(p, 0, gunTgt, gx, gy);
     if (g2) fireGroup(p, 1, p.kind === 'plane' ? null : tgt, ax, ay);
@@ -128,7 +130,7 @@ function updateCamera(dt, snap) {
 function resetWorldState() {
   ents = []; projs = []; beams = []; parts = []; flashes = []; popups = []; wrecks = []; pods = [];
   player = null; G.lock = null; G.track = false; G.hover = null; G.thermal = false; G.score = 0; G.kills = 0; G.missionT = 0; G.respawns = [];
-  G.msgT = 0; G.ejectT = 0; G.squadOrder = 'free'; G.squadTarget = null; G.squadPoint = -1; G.trucks = []; G.cap = null; G.cq = null; G.view = 'pilot'; G.strat = null;
+  G.msgT = 0; G.ejectT = 0; G.squadOrder = 'free'; G.squadTarget = null; G.squadPoint = -1; G.trucks = []; G.cap = null; G.cq = null; G.view = 'pilot';
   G.delivered = 0; G.lost = 0; G.result = null; G.inten = 0; aimMode = TOUCH ? 'touch' : (OPTS.pointer ? 'mouse' : 'keys');
 }
 function playerSpec() { const h = loadHangar(); return { chId: h.ch, cfg: h.cfg, upg: true }; }
@@ -146,7 +148,7 @@ function startMission() {
   G.earn = 0; G.objId = G.mode === 'train' ? null : OBJECTIVES[G.objI].id;
   const seed = Math.random() * 1e9 | 0;
   genWorld(MAPS[G.mapI].id, seed, { mode: G.mode, obj: G.objId });
-  if (G.mode === 'train') startTraining(); else if (G.mode === 'battle') startBattle(); else startStrategy();
+  if (G.mode === 'train') startTraining(); else startBattle();
   G.state = 'play';
   updateCamera(0, true);
 }
@@ -358,11 +360,10 @@ function onKill(e, attacker) {
   }
   if (e.kind === 'truck') { G.lost++; msg('¡' + e.name + ' DESTRUIDO!', '#ff3a3a', 2.4, 'QUEDAN ' + G.trucks.filter(t => t.alive).length); SFX.radio(); return; }
   if (!e.spec) { if (e.team === 'B') popup(e.x, e.y - 16, e.name + ' DESTRUIDO', '#7dff3a'); return; }
-  if (G.tickets[e.team] > 0) { G.tickets[e.team]--; G.respawns.push({ team: e.team, t: G.missionT + (e.isPlayer || (G.mode === 'strat' && e.team === 'A') ? 8 : 10), spec: e.spec }); }
+  if (G.tickets[e.team] > 0) { G.tickets[e.team]--; G.respawns.push({ team: e.team, t: G.missionT + (e.isPlayer ? 8 : 10), spec: e.spec }); }
   if (e.isPlayer) {
     G.lock = null; G.track = false; setJetSound(false);
-    if (G.mode === 'strat') leavePilot(true);
-    else msg(e.kind === 'mech' ? 'MECH DESTRUIDO: EYECCIÓN' : e.name + ' DESTRUIDO', '#ff3a3a', 3, G.tickets.A > 0 || G.respawns.some(r => r.spec.isPlayer) ? 'REAPARECES EN LA BASE' : 'SIN REFUERZOS');
+    msg(e.kind === 'mech' ? 'MECH DESTRUIDO: EYECCIÓN' : e.name + ' DESTRUIDO', '#ff3a3a', 3, G.tickets.A > 0 || G.respawns.some(r => r.spec.isPlayer) ? 'REAPARECES EN LA BASE' : 'SIN REFUERZOS');
   } else if (e.team === 'A') popup(e.x, e.y - 16, e.name + ' CAÍDO', '#ff6a3a');
   else popup(e.x, e.y - 16, 'ENEMIGO DESTRUIDO', '#7dff3a');
   if (G.squadTarget === e) { G.squadOrder = 'free'; G.squadTarget = null; }
@@ -393,9 +394,7 @@ function updateMission(dt) {
   if (mouse.wheel && G.view === 'pilot') { setZoom(clamp(ZI + Math.sign(mouse.wheel), 0, ZOOMS.length - 1)); }
   if ((pressed['+'] || pressed['=']) && G.view === 'pilot') setZoom(Math.max(0, ZI - 1));
   if (pressed['-'] && G.view === 'pilot') setZoom(Math.min(ZOOMS.length - 1, ZI + 1));
-  const sim = !(G.mode === 'strat' && G.strat && (G.strat.phase === 'deploy' || (G.strat.paused && G.view === 'map')));
-  if (G.mode === 'strat') updateStrategyInput(dt);
-  if (sim) {
+  {
     G.missionT += dt;
     for (const e of ents) {
       if (!e.alive) continue;

@@ -47,7 +47,7 @@ function drawMenu() {
   const showLB = lbLoad().length && (G.t - (G.lbHiT || -99) < 20 || ((G.t / 7) | 0) % 2 === 1);
   if (showLB) drawLB(W / 2, 172, 8);
   else {
-    const L = [['WASD', 'MOVER'], ['RATON', 'APUNTAR EL TORSO'], ['CLIC IZQ · CLIC DER', 'AMETRALLADORA · CAÑON (AL RECARGAR)'], ['ESPACIO', 'MISILES AL PUNTO APUNTADO'], ['FLECHAS', 'SIN RATON: APUNTAR Y DISPARAR'], ['Q / TAB · R', 'FIJAR BLANCO · SEGUIMIENTO'], ['SHIFT', 'PROPULSORES DE SALTO'], ['V · T · B · RUEDA', 'TERMICA · PALETA · MINIMAPA · ZOOM'], ['ESC / P', 'PAUSA']];
+    const L = [['WASD / FLECHAS', 'MOVER'], ['RATON', 'APUNTAR EL TORSO (OPCIONAL)'], ['J · K · L', 'AMETRALLADORA · CAÑON · MISILES'], ['ESPACIO', 'MODO AUTO: DISPARA TODO AL BLANCO'], ['Q / TAB · R', 'FIJAR BLANCO · SEGUIMIENTO'], ['SHIFT', 'PROPULSORES DE SALTO'], ['V · T · B · RUEDA', 'TERMICA · PALETA · MINIMAPA · ZOOM'], ['ESC / P', 'PAUSA']];
     L.forEach((l, i) => { text(l[0], W / 2 - 6, 172 + i * 7, '#7fe6ff', 1, 'right'); text(l[1], W / 2 + 6, 172 + i * 7, '#c8d0c0'); });
   }
   if ((G.t * 2 | 0) % 2) text(TOUCH ? 'TOCA UN MODO' : 'ENTER O CLIC PARA ENTRAR', W / 2, H - 9, '#fff', 1, 'center');

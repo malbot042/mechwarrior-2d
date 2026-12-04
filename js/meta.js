@@ -18,7 +18,7 @@ const UPGRADES = [
 ];
 const upg = () => store.get('upg', {});
 const upgCost = (u, lv) => u.base * (lv + 1);
-// las mejoras se aplican al mech del jugador (en estrategia, a la unidad 1)
+// las mejoras se aplican al mech del jugador
 function applyUpgrades(e) {
   // también a los vehículos: blindaje, cadencia de G1, daño de G2, misiles, munición y velocidad
   const u = upg(), L = k => u[k] || 0, mech = e.kind === 'mech';

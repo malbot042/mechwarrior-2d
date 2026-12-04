@@ -75,29 +75,6 @@ function aiThink(e) {
   ai.goal = null; ai.engage = true; ai.leash = null; ai.search = null;
   const P = world.points, obj = G.objId;
   const def = () => defaultGoal(e);
-  if (G.mode === 'strat' && e.team === 'A' && ai.cmd) {
-    const c = ai.cmd;
-    if (c.type === 'move' || c.type === 'amove') {
-      // los aviones no pueden detenerse en el punto: basta con pasar cerca
-      const p = c.path[c.i], near = e.kind === 'plane' ? 90 : 14 + e.r;
-      if (Math.hypot(p.x - e.x, p.y - e.y) < near) { c.i++; if (c.i >= c.path.length) { ai.cmd = c.type === 'amove' ? { type: 'defend', x: c.fx, y: c.fy, ox: c.ox, oy: c.oy, r: 100 } : { type: 'hold', x: p.x, y: p.y }; } }
-      if (ai.cmd.type === 'move') { const q = c.path[c.i]; ai.goal = { x: q.x, y: q.y, r: 6 }; ai.engage = false; ai.status = 'AVANZANDO'; return; }
-      // atacar zona: avanza y combate todo lo que encuentra por el camino
-      if (ai.cmd.type === 'amove') { const q = c.path[c.i]; ai.goal = { x: q.x, y: q.y, r: 8 }; ai.engage = true; ai.status = ai.target && G.t - ai.seenT < VIS_GRACE ? 'COMBATE' : 'AL ATAQUE'; return; }
-    }
-    if (ai.cmd.type === 'defend') {
-      // defender zona: cada unidad en su puesto; sale a combatir dentro del radio y vuelve
-      const d = ai.cmd; ai.goal = { x: d.x + (d.ox || 0) * 0.8, y: d.y + (d.oy || 0) * 0.8, r: 10 }; ai.leash = { x: d.x, y: d.y, r: d.r };
-      ai.engage = !!(ai.target && Math.hypot(ai.target.x - d.x, ai.target.y - d.y) < d.r * 1.6);
-      ai.status = ai.target && G.t - ai.seenT < VIS_GRACE ? 'COMBATE' : 'DEFENDIENDO'; return;
-    }
-    if (ai.cmd.type === 'hold') { ai.goal = { x: ai.cmd.x, y: ai.cmd.y, r: 16 }; ai.engage = false; ai.status = ai.target && G.t - ai.seenT < VIS_GRACE ? 'COMBATE' : 'MANTENIENDO'; return; }
-    if (ai.cmd.type === 'attack') {
-      const t = ai.cmd.target; if (!t || !t.alive) { ai.cmd = null; return def(); }
-      if (ai.target !== t || G.t - ai.seenT > VIS_GRACE) { const lk = t.lastKnown || t; ai.goal = { x: lk.x, y: lk.y, r: 30 }; }
-      ai.status = 'ATACANDO'; return;
-    }
-  }
   if (G.mode === 'battle' && e.team === 'A' && !e.isPlayer) {
     const o = G.squadOrder;
     if (o === 'follow' && player && player.alive) {
@@ -249,7 +226,7 @@ function updatePlane(e, dt) {
   const ai = e.ai; ai.think -= dt; if (ai.think <= 0) { ai.think = rand(0.28, 0.38); aiThink(e); }
   const tgt = ai.target && ai.target.alive ? ai.target : null, vis = tgt && G.t - ai.seenT < VIS_GRACE;
   let gx, gy, thr = 0.55;
-  if (vis && (ai.engage || G.mode !== 'strat')) { gx = tgt.x; gy = tgt.y; thr = 0.8; }
+  if (vis && ai.engage) { gx = tgt.x; gy = tgt.y; thr = 0.8; }
   else if (ai.goal) { gx = ai.goal.x; gy = ai.goal.y; }
   else { gx = ai.home.x; gy = ai.home.y; }
   const d = Math.hypot(gx - e.x, gy - e.y);

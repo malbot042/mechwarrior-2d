@@ -142,7 +142,6 @@ function toggleMute() { AU.on = !AU.on; store.set('sound', AU.on); applyVolume()
 // volumen según la distancia a la cámara
 function vol(x, y) {
   if (typeof G === 'undefined' || !G.cam) return 1;
-  if (G.view === 'map' && G.strat) { const c = G.strat.cam, d = Math.hypot(x - c.x, y - c.y) * c.s; return clamp(0.6 - d / 500, 0.05, 0.6); }
   const d = Math.hypot(x - (G.cam.x + W / 2), y - (G.cam.y + H / 2)); return clamp(1.15 - d / 420, 0, 1);
 }
 
@@ -197,7 +196,7 @@ scr.addEventListener('wheel', e => { mouse.wheel += Math.sign(e.deltaY); e.preve
 addEventListener('blur', () => { mouse.down = mouse.rdown = mouse.mdown = false; for (const k in keys) keys[k] = false; if (typeof onBlur === 'function') onBlur(); });
 const K = k => !!(keys[k] || padKeys[k]);
 // teclas configurables (menú de opciones)
-const KEY_ACTIONS = [['up', 'ARRIBA', 'w'], ['down', 'ABAJO', 's'], ['left', 'IZQUIERDA', 'a'], ['right', 'DERECHA', 'd'], ['mg', 'AMETRALLADORA', 'j'], ['cannon', 'CAÑON', 'f'], ['missiles', 'MISILES', ' '],
+const KEY_ACTIONS = [['up', 'ARRIBA', 'w'], ['down', 'ABAJO', 's'], ['left', 'IZQUIERDA', 'a'], ['right', 'DERECHA', 'd'], ['mg', 'AMETRALLADORA', 'j'], ['cannon', 'CAÑON', 'k'], ['missiles', 'MISILES', 'l'],
   ['jump', 'SALTO', 'shift'], ['lock', 'FIJAR BLANCO', 'q'], ['track', 'SEGUIMIENTO', 'r'], ['thermal', 'VISION TERMICA', 'v'], ['palette', 'PALETA CRT', 't'], ['eject', 'EYECCION', 'z'], ['minimap', 'MINIMAPA', 'b']];
 const KEYMAP = Object.assign(Object.fromEntries(KEY_ACTIONS.map(a => [a[0], a[2]])), store.get('keys', {}));
 const KA = a => K(KEYMAP[a]), PA = a => !!pressed[KEYMAP[a]];
@@ -226,9 +225,8 @@ const TBTN = [
   { id: 'v', dx: 86, dy: 18, r: 9, l: 'V', c: '#ff6ae0' },
   { id: 'pause', dx: -1, dy: 9, r: 8, l: 'II', c: '#c8d0c0' },
   { id: 'zoom', dx: -2, dy: 9, r: 8, l: 'Z', c: '#7fe6ff' },
-  { id: 'map', dx: -3, dy: 9, r: 10, l: 'MAPA', c: '#ffd23a', strat: true },
 ];
-const btnOn = b => !b.strat || (typeof G !== 'undefined' && G.mode === 'strat');
+const btnOn = b => true;
 function placeBtns() { for (const b of TBTN) { b.x = b.dx === -1 ? W / 2 - 12 : b.dx === -2 ? W / 2 + 12 : b.dx === -3 ? W / 2 + 42 : W - b.dx; b.y = H - b.dy; } }
 function tpos(t) { const r = scr.getBoundingClientRect(); return [clamp((t.clientX - r.left) / r.width * W, 0, W - 1), clamp((t.clientY - r.top) / r.height * H, 0, H - 1)]; }
 function recomputeTouch() {
