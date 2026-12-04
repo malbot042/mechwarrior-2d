@@ -4,9 +4,7 @@
 // =====================================================================
 function loadHangar() {
   // el armamento es fijo para cada chasis: sólo se guarda el chasis elegido
-  // también se puede elegir un vehículo (infantería, tanque, helicóptero o avión)
   const h = store.get('hangar', null) || {};
-  if (VEH[h.ch]) return { ch: h.ch, cfg: null, cfgs: {} };
   const ch = chassisById(h.ch || 'centinela');
   return { ch: ch.id, cfg: defaultConfig(ch), cfgs: {} };
 }
@@ -74,7 +72,7 @@ function hangarChange(row, d) {
   SFX.sw(); saveHangar(h); saveMission();
 }
 const HX = 196, HY = 26, HR = 13;
-const HANGAR_IDS = () => [...CHASSIS.map(c => c.id), ...VEH_IDS];
+const HANGAR_IDS = () => CHASSIS.map(c => c.id);
 function updateHangar() {
   if (!HG) HG = loadHangar();
   const rows = hangarRows(); G.hSel = clamp(G.hSel | 0, 0, rows.length - 1);
