@@ -313,6 +313,21 @@ function lesson(id) {
   if (G.lessons.every(l => l.done)) msg('¡ENTRENAMIENTO COMPLETADO!', '#7dff3a', 3.5, 'YA DOMINAS EL MECH. PRUEBA UNA BATALLA');
 }
 function onTreeDown(x, y) { if (player && player.alive && G.mode === 'train' && Math.hypot(player.x - x, player.y - y) < player.r + 24) lesson('tree'); }
+function repairAtBase(dt) {
+  if (!world || !world.bases) return;
+  for (const e of ents) {
+    if (!e.alive || e.kind === 'target' || e.kind === 'truck') continue;
+    const b = world.bases[e.team]; if (!b) continue;
+    if (Math.hypot(e.x - b.x, e.y - b.y) > 80) continue;
+    if (G.t - (e.lastHitT || 0) < 4) continue;
+    if (e.kind === 'mech') {
+      for (const s of SECTIONS) e.armor[s] = Math.min(e.maxArmor[s], (e.armor[s] || 0) + 10 * dt);
+      e.heat = Math.max(0, e.heat - 18 * dt);
+      e.shutdown = 0;
+    } else if (e.maxHp) e.hp = Math.min(e.maxHp, e.hp + 10 * dt);
+  }
+}
+
 function updateTraining(dt) {
   const p = player;
   if (pressed.n) { spawnNextTrainTarget(); SFX.sw(); }
@@ -334,6 +349,7 @@ function updateTraining(dt) {
       a.spec = { slot: i }; makeAI(a, { slot: i, home: c }); ents.push(a);
     }
   }
+  repairAtBase(dt);
 }
 
 // ---------- batalla (y estrategia) ----------
@@ -419,6 +435,7 @@ const CAPTURERS = ['mech', 'inf', 'tank'];
 function countIn(p, r) { let a = 0, b = 0; for (const e of ents) { if (!e.alive || !CAPTURERS.includes(e.kind)) continue; if (Math.hypot(e.x - p.x, e.y - p.y) < r) e.team === 'A' ? a++ : b++; } return [a, b]; }
 function updateBattle(dt) {
   const o = G.objId;
+  repairAtBase(dt);
   // órdenes a la escuadra
   if ((G.mode === 'battle' || G.mode === 'camp' || G.mode === 'train') && G.view === 'pilot') {
     if (pressed['1']) squadOrder('follow');
