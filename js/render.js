@@ -548,6 +548,27 @@ function drawTeamCompact(x, y, w, h) {
   });
 }
 
+function drawOrdersCompact(x, y, w, h) {
+  mfdBox(x, y, w, h, 'ORDENES SQD', '#9fd8c8');
+  if (G.mode !== 'battle') { text('SIN ESCUADRA', x + 4, y + 14, '#7a8a7a'); return; }
+  const orders = [
+    { k: '1', id: 'follow', label: 'SEGUIR' },
+    { k: '2', id: 'attack', label: 'ATACAR' },
+    { k: '3', id: 'objective', label: 'OBJETIVO' },
+    { k: '4', id: 'free', label: 'LIBRE' },
+  ];
+  const cur = G.squadOrder || 'free';
+  const colW = Math.floor((w - 6) / 2);
+  orders.forEach((o, i) => {
+    const row = Math.floor(i / 2), col = i % 2;
+    const bx = x + 3 + col * colW, by = y + 11 + row * 10;
+    const active = cur === o.id;
+    if (active) { ctx.fillStyle = '#1a3a1a'; ctx.fillRect(bx, by - 1, colW - 2, 9); ctx.strokeStyle = '#7dff6a'; ctx.strokeRect(bx + 0.5, by - 0.5, colW - 3, 8); }
+    text('[' + o.k + ']', bx + 2, by, active ? '#7dff6a' : '#8a9a8a');
+    text(o.label, bx + 16, by, active ? '#d8ffd0' : (active ? '#d8ffd0' : '#9aaa96'));
+  });
+}
+
 function drawWeaponsCompact(x, y, w, h) {
   const p = player;
   mfdBox(x, y, w, h, 'WPN/STS', '#9fd8a8');
@@ -703,20 +724,25 @@ function drawLeftCockpit() {
 
   const pad = 4, gap = 3, innerW = w - pad * 2 - 2;
   let yy = y + 16;
-  const schematicH = clamp(Math.floor(h * 0.30), 64, 90);
-  const statusH = clamp(Math.floor(h * 0.26), 58, 78);
-  const weapH = Math.max(56, h - yy - schematicH - statusH - gap * 3 - 4);
+  const schematicH = clamp(Math.floor(h * 0.26), 60, 84);
+  const statusH = clamp(Math.floor(h * 0.22), 54, 72);
+  const ordersH = 34;
+  const weapH = Math.max(52, h - yy - schematicH - statusH - ordersH - gap * 4 - 4);
   if (p && p.alive) {
     drawMechSchematic(x + pad, yy, innerW, schematicH, p, 'TU MECH', { hitPart: G.hitPart, hitT: G.hitPartT });
     yy += schematicH + gap;
     drawStatusCompact(x + pad, yy, innerW, statusH);
     yy += statusH + gap;
+    drawOrdersCompact(x + pad, yy, innerW, ordersH);
+    yy += ordersH + gap;
     drawWeaponsCompact(x + pad, yy, innerW, weapH);
   } else {
     mfdBox(x + pad, yy, innerW, schematicH, 'TU MECH', '#9fd8a8'); text('SIN SEÑAL', x + pad + innerW/2, yy + schematicH/2, '#8a6a5a', 1, 'center');
     yy += schematicH + gap;
     mfdBox(x + pad, yy, innerW, statusH, 'ENG/FLT', '#9fd8a8'); text('OFFLINE', x + pad + 6, yy + 16, '#8a6a5a');
     yy += statusH + gap;
+    drawOrdersCompact(x + pad, yy, innerW, ordersH);
+    yy += ordersH + gap;
     mfdBox(x + pad, yy, innerW, weapH, 'WPN/STS', '#9fd8a8'); text('OFFLINE', x + pad + 6, yy + 16, '#8a6a5a');
   }
 }
