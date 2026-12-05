@@ -208,7 +208,8 @@ function aiFire(e, tgt, ax, ay, d) {
 
 // ---------- helicópteros: vuelan por encima de todo y rodean a su blanco ----------
 function updateHeli(e, dt) {
-  const ai = e.ai; ai.think -= dt; if (ai.think <= 0) { ai.think = rand(0.28, 0.38); aiThink(e); }
+  const ai = e.ai; if (!ai) { flyHeli(e, dt, 0, 0, null); e.ta = e.h; return; }
+  ai.think -= dt; if (ai.think <= 0) { ai.think = rand(0.28, 0.38); aiThink(e); }
   const tgt = ai.target && ai.target.alive ? ai.target : null, vis = tgt && G.t - ai.seenT < VIS_GRACE;
   let gx = null, gy = null;
   const leashed = ai.leash && Math.hypot(e.x - ai.leash.x, e.y - ai.leash.y) > ai.leash.r * 1.3;
@@ -223,7 +224,8 @@ function updateHeli(e, dt) {
 }
 // ---------- aviones: pasadas de ataque y círculos de espera ----------
 function updatePlane(e, dt) {
-  const ai = e.ai; ai.think -= dt; if (ai.think <= 0) { ai.think = rand(0.28, 0.38); aiThink(e); }
+  const ai = e.ai; if (!ai) { flyPlane(e, dt, null, 0.45); return; }
+  ai.think -= dt; if (ai.think <= 0) { ai.think = rand(0.28, 0.38); aiThink(e); }
   const tgt = ai.target && ai.target.alive ? ai.target : null, vis = tgt && G.t - ai.seenT < VIS_GRACE;
   let gx, gy, thr = 0.55;
   if (vis && ai.engage) { gx = tgt.x; gy = tgt.y; thr = 0.8; }
