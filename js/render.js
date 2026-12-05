@@ -394,7 +394,7 @@ function drawWeapons(x, y) {
 function drawReticle() {
   const p = player; if (!p || !p.alive) return;
   const ax = G.aimX - G.cam.x, ay = G.aimY - G.cam.y;
-  const col = { READY: '#7dff3a', FREE: '#7fe6ff', TURNING: '#ffb030', ARC: '#ff3a3a', OFF: '#ff3a3a' }[G.fireState] || '#7dff3a';
+  const col = { READY: '#7dff3a', FREE: '#7fe6ff', TURNING: '#ffb030', ARC: '#ff3a3a', OFF: '#ff3a3a', COVER: '#ffb030' }[G.fireState] || '#7dff3a';
   // línea de apuntado del torso
   const sx = p.x - G.cam.x, sy = p.y - G.cam.y, L = Math.min(Math.hypot(ax - sx, ay - sy), p.maxRange || 160);
   ctx.strokeStyle = col; ctx.globalAlpha = 0.4; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(sx + Math.cos(p.ta) * p.r * 1.3, sy + Math.sin(p.ta) * p.r * 1.3); ctx.lineTo(sx + Math.cos(p.ta) * L, sy + Math.sin(p.ta) * L); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
@@ -413,7 +413,7 @@ function drawReticle() {
   const mx = Math.round(ax), my = Math.round(ay);
   ctx.fillRect(mx - g - 4, my, 4, 1); ctx.fillRect(mx + g + 1, my, 4, 1); ctx.fillRect(mx, my - g - 4, 1, 4); ctx.fillRect(mx, my + g + 1, 1, 4); ctx.fillRect(mx, my, 1, 1);
   if (G.hitMark > 0) { const k = G.hitMark > 0.2 ? 7 : 5, c = G.hitMark > 0.2 ? '#ff3a3a' : '#ffffff'; ctx.fillStyle = c; for (let i = 3; i < k; i++) { ctx.fillRect(mx - i, my - i, 1, 1); ctx.fillRect(mx + i, my - i, 1, 1); ctx.fillRect(mx - i, my + i, 1, 1); ctx.fillRect(mx + i, my + i, 1, 1); } }
-  const lab = { READY: 'FUEGO', FREE: 'LIBRE', TURNING: 'GIRANDO TORSO', ARC: 'FUERA DE ARCO DEL TORSO', OFF: 'APAGADO' }[G.fireState];
+  const lab = { READY: 'FUEGO', FREE: 'LIBRE', TURNING: 'GIRANDO TORSO', ARC: 'FUERA DE ARCO DEL TORSO', OFF: 'APAGADO', COVER: 'CUBIERTO (DIFÍCIL)' }[G.fireState];
   if (lab) text(lab, mx, my + 9, col, 1, 'center');
 }
 function edgeMarker(x, y, label, col) {
@@ -526,14 +526,17 @@ function drawBottomPanel() {
   const gap = 2;
   const armorW = 52;
   const statusW = 78;
-  const weaponsW = 132;
-  const mapW = 80;
-  const teamW = W - (armorW + statusW + weaponsW + mapW + gap * 5) - 2;
+  const showMap = OPTS.mini !== false;
+  const mapW = showMap ? 72 : 0;
+  const teamW0 = W - (armorW + statusW + mapW + gap * (showMap ? 5 : 4)) - 4;
+  const weaponsW = clamp(teamW0 - 96, 110, 150);
+  const teamW = Math.max(56, W - (armorW + statusW + weaponsW + mapW + gap * (showMap ? 5 : 4)) - 4);
   let x = 2;
   drawArmorCompact(x, y + 2, armorW, panelH - 4); x += armorW + gap;
   drawStatusCompact(x, y + 2, statusW, panelH - 4); x += statusW + gap;
   drawWeaponsCompact(x, y + 2, weaponsW, panelH - 4); x += weaponsW + gap;
-  // mapa táctico único (sin radar duplicado)
+  // mapa táctico (B lo oculta/muestra)
+  if (showMap) {
   box(x, y + 2, mapW, panelH - 4, 'rgba(0,10,4,0.85)');
   const mz = G.mapZoom || 1;
   text('MAPA x' + mz, x + 3, y + 4, '#6a8a6a');
@@ -565,7 +568,8 @@ function drawBottomPanel() {
   if ((G.t * 4 | 0) % 2) dot(p.x, p.y, '#ffffff', 3);
   ctx.restore();
   x += mapW + gap;
-  drawTeamCompact(x, y + 2, Math.max(80, teamW), panelH - 4);
+  }
+  drawTeamCompact(x, y + 2, teamW, panelH - 4);
 }
 
 function drawTelemetry() {
@@ -579,10 +583,17 @@ function drawTelemetry() {
   const mode = G.track ? 'TRK' : (OPTS.autoFire ? 'AUTO' : 'MANUAL');
   let x = 4;
   if (tgt) {
-    const tName = (tgt.name || tgt.kind || 'BLANCO').slice(0, 10);
+    const tName = (tgt.name || tgt.kind || 'BLANCO').slice(0, 8);
     const next = (G.nextLock && G.nextLock !== tgt && G.nextLock.alive) ? G.nextLock : null;
-    const nextTxt = next ? `  [Q] SIG: ${(next.name||next.kind||'').slice(0,6)}` : '';
-    text(`TGT ${tName}  ${tDist}M  BRG ${String(tBrg).padStart(3, '0')}${nextTxt}`, x, y, G.track ? '#ff9a6a' : '#ffd23a');
+    const nextTxt = next ? ` [Q]${(next.name||next.kind||'').slice(0,4)}` : '';
+    const frac = tgt.kind === 'mech' ? (Object.values(tgt.armor).reduce((s, v) => s + v, 0) / Math.max(1, Object.values(tgt.maxArmor).reduce((s, v) => s + v, 0))) : (tgt.hp / Math.max(1, tgt.maxHp));
+    const pct = Math.round(clamp(frac, 0, 1) * 100);
+    const covered = player && !canSee(player, tgt);
+    const offScreen = !onScreen(tgt, 0);
+    const st = !tgt.alive ? 'DESTRUIDO' : offScreen ? 'FUERA PANT.' : covered ? 'CUBIERTO' : 'VISIBLE';
+    const stC = st === 'VISIBLE' ? '#7dff3a' : st === 'CUBIERTO' ? '#ffd23a' : '#ff8a5a';
+    text(`TGT ${tName} ${tDist}M BRG ${String(tBrg).padStart(3, '0')} ARM ${pct}% ${st}${nextTxt}`, x, y, G.track ? '#ff9a6a' : '#ffd23a');
+    // colorear estado al final pintando encima no es trivial; lo dejamos en texto
   } else {
     const next = (G.nextLock && G.nextLock.alive) ? G.nextLock : null;
     if (next) text(`SIN BLANCO  [Q] FIJAR: ${(next.name||next.kind||'').slice(0,8)} ${Math.round(dist(next,player)/PXM)}M`, x, y, '#8a9a6a');

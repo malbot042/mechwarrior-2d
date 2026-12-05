@@ -37,9 +37,14 @@ function cycleTarget(d) {
 }
 function ensureLockFresh() {
   const v = visibleEnemies();
-  if (G.lock && (!G.lock.alive || !visToPlayer(G.lock))) { G.lock = null; G.track = false; }
+  if (G.lock && (!G.lock.alive || !onScreen(G.lock, 0))) { G.lock = null; G.track = false; }
   if (!G.lock) G.nextLock = v[0] || null;
-  else { const i = v.indexOf(G.lock); G.nextLock = v[(i + 1) % v.length] || null; }
+  else {
+    // si está fuera de pantalla no debería estar, pero por seguridad
+    const i = v.indexOf(G.lock);
+    G.nextLock = v[(i >= 0 ? i + 1 : 0) % Math.max(1, v.length)] || v[0] || null;
+    if (G.nextLock === G.lock) G.nextLock = v.find(o => o !== G.lock) || null;
+  }
 }
 function deploySmoke(p) {
   if (!p || !p.alive) return;
@@ -86,10 +91,20 @@ function updatePlayer(dt) {
   if (PA('lock') || pressed.tab) { if (G.lock) cycleTarget(1); else lockNearest(); }
   if (PA('track')) { if (G.track) { G.track = false; G.lock = null; msg('SEGUIMIENTO DESACTIVADO', '#7fe6ff', 1); } else lockNearest(); }
   if (pressed.c) deploySmoke(p);
-  if (G.track && G.lock && (!G.lock.alive || !visToPlayer(G.lock))) { G.track = false; G.lock = null; msg('BLANCO PERDIDO', '#ff9a3a', 1.2); }
+  if (G.lock && (!G.lock.alive || !onScreen(G.lock, 0))) { G.track = false; G.lock = null; msg('BLANCO PERDIDO', '#ff9a3a', 1.2); }
   ensureLockFresh();
   let tgt = null, ax, ay;
-  if (G.track && G.lock) { tgt = G.lock; ax = tgt.x; ay = tgt.y; }
+  G.tgtCovered = false;
+  if (G.track && G.lock) {
+    tgt = G.lock; ax = tgt.x; ay = tgt.y;
+    // oculto tras cobertura: se mantiene el blanco, pero es más difícil disparar
+    if (tgt.alive && player && !canSee(player, tgt)) {
+      G.tgtCovered = true;
+      const err = 16 + dist(tgt, player) * 0.025;
+      ax += Math.sin(G.t * 1.7 + tgt.id) * err;
+      ay += Math.cos(G.t * 2.1 + tgt.id * 0.7) * err;
+    }
+  }
   else if (aimMode === 'mouse' && OPTS.pointer) {
     ax = mouse.x + G.cam.x; ay = mouse.y + G.cam.y;
     let bd = 1e9; for (const o of ents) { if (!o.alive || o.team === p.team || o.done || o.kind === 'truck' && o.team === p.team) continue; const d = Math.hypot(o.x - ax, o.y - ay); if (d < o.r + 6 && d < bd && visToPlayer(o)) { bd = d; tgt = o; } }
@@ -138,6 +153,7 @@ function updatePlayer(dt) {
   if (G.mode === 'train') { G.walked += Math.hypot(p.vx, p.vy) * dt; G.turned += Math.abs(wrap(p.h - h0)); if (G.walked > 60) lesson('walk'); if (G.turned > 2.6) lesson('turn'); if (Math.abs(wrap(p.ta - p.h)) > 0.8) lesson('torso'); if (p.kind === 'mech' && p.z > 8) lesson('jump'); if (p.heat > 70) lesson('heat'); if (p.inWater) lesson('water'); }
   const off = p.kind === 'plane' ? 0 : Math.abs(wrap(aimA - p.ta)), outArc = p.kind === 'mech' && Math.abs(wrap(aimA - p.h)) > TORSO_LIMIT + FIRE_ARC * 0.5;
   G.fireState = p.shutdown > 0 ? 'OFF' : outArc ? 'ARC' : off > FIRE_ARC ? 'TURNING' : tgt ? 'READY' : 'FREE';
+  if (G.tgtCovered && (G.fireState === 'READY' || G.fireState === 'FREE')) G.fireState = 'COVER';
   if (p.shutdown > 0) return;
   // disparo: modo automático = barra espaciadora dispara todo lo disponible según blanco seleccionado
   const spaceHeld = K(' ') || K('padg3') || TCH.g3;
