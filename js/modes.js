@@ -76,7 +76,13 @@ function updatePlayer(dt) {
   const keyFire = false;
   if (pad && pad.aimMag > 0.35) { aimMode = 'pad'; G.keyAim = Math.atan2(pad.ay, pad.ax); G.track = false; }
   if (TOUCH && TCH.fire) { aimMode = 'touch'; G.keyAim = TCH.aim; keyFire = true; G.track = false; }
-  if (OPTS.pointer && (mouse.moved > 6 || mouse.down || mouse.rdown) && !TOUCH) { aimMode = 'mouse'; if (G.track && mouse.moved > 6) { G.track = false; G.lock = null; } }
+  const mouseAiming = OPTS.pointer && (mouse.moved > 6 || mouse.down || mouse.rdown) && !TOUCH;
+  if (mouseAiming) { aimMode = 'mouse'; G.mouseT = G.t; if (G.track && mouse.moved > 6) { G.track = false; G.lock = null; } }
+  // sin ratón activo: WASD orienta también el torso/apuntado en la dirección de marcha
+  if (!G.track && aimMode !== 'pad' && aimMode !== 'touch' && !mouseAiming && want != null) {
+    const mouseRecent = OPTS.pointer && (G.t - (G.mouseT || -9) < 1.5);
+    if (!mouseRecent) { G.keyAim = want; if (aimMode === 'mouse') aimMode = 'keys'; }
+  }
   if (PA('lock') || pressed.tab) { if (G.lock) cycleTarget(1); else lockNearest(); }
   if (PA('track')) { if (G.track) { G.track = false; G.lock = null; msg('SEGUIMIENTO DESACTIVADO', '#7fe6ff', 1); } else lockNearest(); }
   if (pressed.c) deploySmoke(p);
@@ -172,7 +178,7 @@ function resetWorldState() {
   ents = []; projs = []; beams = []; parts = []; flashes = []; popups = []; wrecks = []; pods = []; smokes = [];
   player = null; G.lock = null; G.track = false; G.hover = null; G.thermal = false; G.score = 0; G.kills = 0; G.missionT = 0; G.respawns = [];
   G.msgT = 0; G.ejectT = 0; G.squadOrder = 'free'; G.squadTarget = null; G.squadPoint = -1; G.trucks = []; G.cap = null; G.cq = null; G.view = 'pilot';
-  G.delivered = 0; G.lost = 0; G.result = null; G.inten = 0; aimMode = TOUCH ? 'touch' : (OPTS.pointer ? 'mouse' : 'keys');
+  G.delivered = 0; G.lost = 0; G.result = null; G.inten = 0; aimMode = TOUCH ? 'touch' : 'keys';
   G.hitFlash = 0; G.hitDir = 0; G.hitPart = null; G.hitPartT = 0; G.nextLock = null; G.mapZoom = G.mapZoom || 1;
   G.dmgDealt = 0; G.dmgTaken = 0; G.smokeCd = 0;
 }
