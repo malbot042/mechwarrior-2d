@@ -426,15 +426,22 @@ function drawArmorCompact(x, y, w, h) {
   text('BLINDAJE', x + 3, y + 3, '#6a8a6a');
   if (p.kind === 'mech') {
     const a = p.armor, m = p.maxArmor, f = s => a[s] / m[s];
-    const S = (s, bx, by, bw, bh) => { ctx.fillStyle = secCol(f(s)); ctx.fillRect(x + bx, y + by, bw, bh); if (f(s) <= 0) { ctx.fillStyle = '#ff3a3a'; ctx.fillRect(x + bx + bw / 2 - 1, y + by + bh / 2 - 1, 2, 2); } };
+    const hit = (G.hitPartT > 0) ? G.hitPart : null;
+    const S = (s, bx, by, bw, bh) => {
+      ctx.fillStyle = secCol(f(s)); ctx.fillRect(x + bx, y + by, bw, bh);
+      if (hit === s && ((G.t * 10 | 0) % 2)) { ctx.strokeStyle = '#ff6a3a'; ctx.strokeRect(x + bx - 0.5, y + by - 0.5, bw + 1, bh + 1); }
+      if (f(s) <= 0) { ctx.fillStyle = '#ff3a3a'; ctx.fillRect(x + bx + bw / 2 - 1, y + by + bh / 2 - 1, 2, 2); }
+    };
     S('LA', 3, 11, 7, 14); S('LT', 11, 10, 8, 14); S('CT', 20, 9, 10, 16); S('RT', 31, 10, 8, 14); S('RA', 40, 11, 7, 14); S('LEGS', 13, 27, 24, 8);
     const arm = Math.round(Object.values(a).reduce((s, v) => s + v, 0) / Object.values(m).reduce((s, v) => s + v, 0) * 100);
-    text(arm + '%', x + 25, y + 39, arm < 30 ? '#ff5a3a' : '#7dff3a', 1, 'center');
+    if (hit && G.hitPartT > 0) text((MOUNT_NAME[hit] || hit).slice(0, 8), x + 3, y + 38, '#ff8a5a');
+    else text(arm + '%', x + 25, y + 38, arm < 30 ? '#ff5a3a' : '#7dff3a', 1, 'center');
   } else {
     const f = p.hp / p.maxHp;
     text(((VEH[p.kind] && VEH[p.kind].name) || p.kind || '').slice(0, 8), x + 3, y + 12, '#7fe6ff');
     bar(x + 3, y + 22, w - 6, 4, f, secCol(f), '#200');
     text(Math.round(f * 100) + '%', x + 3, y + 30, secCol(f));
+    if (G.hitPartT > 0) text('IMPACTO', x + w - 3, y + 30, '#ff8a5a', 1, 'right');
   }
 }
 
@@ -459,8 +466,10 @@ function drawStatusCompact(x, y, w, h) {
 
 function drawTeamCompact(x, y, w, h) {
   box(x, y, w, h);
-  const title = G.mode === 'battle' ? ({ follow: 'ESCUADRA: SEGUIR', attack: 'ESCUADRA: ATACAR', objective: 'ESCUADRA: OBJETIVO', free: 'ESCUADRA: LIBRE' }[G.squadOrder] || 'ESCUADRA') : 'COMPAÑIA';
-  text(title.slice(0, 20), x + 3, y + 3, '#7fe6ff');
+  const title = G.mode === 'battle'
+    ? ({ follow: 'ESC[1] SEGUIR', attack: 'ESC[2] ATACAR', objective: 'ESC[3] OBJETIVO', free: 'ESC[4] LIBRE' }[G.squadOrder] || 'ESCUADRA')
+    : 'COMPAÑIA';
+  text(title.slice(0, 22), x + 3, y + 3, '#7fe6ff');
   const rows = [2, 3, 4, 5].map(n => ({ name: 'LANZA-' + n, u: ents.find(e => e.alive && e.team === 'A' && e.name === 'LANZA-' + n) }));
   rows.forEach((r, i) => {
     const yy = y + 12 + i * 8, nm = r.u ? r.u.name : r.name;
@@ -475,19 +484,23 @@ function drawWeaponsCompact(x, y, w, h) {
   box(x, y, w, h);
   text('ARMAS', x + 3, y + 3, '#6a8a6a');
   const ws = [...p.weapons].sort((a, b) => a.g - b.g);
+  const tgt = (G.track && G.lock) || G.hover;
   ws.forEach((wep, i) => {
     const yy = y + 12 + i * 8;
     if (yy > y + h - 8) return;
     const ok = mountOk(p, wep), rd = wep.cd <= 0;
-    const tgt = (G.track && G.lock) || G.hover;
-    const tooFar = tgt && Math.hypot(tgt.x - p.x, tgt.y - p.y) > wep.def.range * PXM;
-    const c = !ok ? '#4a2a2a' : tooFar ? '#8a6a3a' : rd ? '#7dff3a' : '#5a8a5a';
+    const d = tgt ? Math.hypot(tgt.x - p.x, tgt.y - p.y) : Infinity;
+    const tooFar = tgt && d > wep.def.range * PXM;
+    const needTgt = wep.def.type === 'missile' && (!tgt || tooFar);
+    const c = !ok ? '#4a2a2a' : (tooFar || needTgt) ? '#8a6a3a' : rd ? '#7dff3a' : '#5a8a5a';
     text('G' + (wep.g + 1), x + 3, yy, ['#7dff3a', '#ffd23a', '#ff9a2a'][wep.g]);
-    text(wep.def.name.slice(0, 11), x + 16, yy, c);
+    text(wep.def.name.slice(0, 10), x + 16, yy, c);
+    const rangeM = Math.round(wep.def.range);
     if (!ok) text('X', x + w - 3, yy, '#ff3a3a', 1, 'right');
-    else if (tooFar) text('LEJOS', x + w - 3, yy, '#c08a3a', 1, 'right');
-    else if (rd) text('LISTO', x + w - 3, yy, '#7dff3a', 1, 'right');
-    else { const f = 1 - wep.cd / wep.def.cd; bar(x + w - 34, yy + 1, 30, 3, f, '#5a8a5a', '#102010'); }
+    else if (needTgt && !tgt) text('SIN TGT', x + w - 3, yy, '#8a6a3a', 1, 'right');
+    else if (tooFar) text('LEJOS ' + rangeM + 'M', x + w - 3, yy, '#c08a3a', 1, 'right');
+    else if (rd) text('LISTO ' + rangeM + 'M', x + w - 3, yy, '#7dff3a', 1, 'right');
+    else { const f = 1 - wep.cd / wep.def.cd; bar(x + w - 40, yy + 1, 24, 3, f, '#5a8a5a', '#102010'); text(wep.cd.toFixed(1) + 's', x + w - 3, yy, '#8a9a7a', 1, 'right'); }
   });
 }
 
@@ -510,16 +523,33 @@ function drawBottomPanel() {
   drawWeaponsCompact(x, y + 2, weaponsW, panelH - 4); x += weaponsW + gap;
   // mapa táctico único (sin radar duplicado)
   box(x, y + 2, mapW, panelH - 4, 'rgba(0,10,4,0.85)');
-  text('MAPA', x + 3, y + 4, '#6a8a6a');
+  const mz = G.mapZoom || 1;
+  text('MAPA x' + mz, x + 3, y + 4, '#6a8a6a');
   const mapX = x + 2, mapTop = y + 11, mmW = mapW - 4, mmH = panelH - 15;
-  const k = Math.min(mmW / world.w, mmH / world.h), dw = world.w * k, dh = world.h * k;
-  const ox = mapX + (mmW - dw) / 2, oy = mapTop + (mmH - dh) / 2;
+  const baseK = Math.min(mmW / world.w, mmH / world.h);
+  const k = baseK * mz;
+  const viewW = mmW / k, viewH = mmH / k;
+  let vx0 = 0, vy0 = 0;
+  if (mz > 1) {
+    vx0 = clamp(p.x / TS - viewW / 2, 0, Math.max(0, world.w - viewW));
+    vy0 = clamp(p.y / TS - viewH / 2, 0, Math.max(0, world.h - viewH));
+  }
+  const ox = mapX - vx0 * k, oy = mapTop - vy0 * k;
   ctx.save(); ctx.beginPath(); ctx.rect(x + 1, y + 10, mapW - 2, panelH - 12); ctx.clip();
-  ctx.globalAlpha = 0.9; ctx.imageSmoothingEnabled = false; ctx.drawImage(world.mini, ox, oy, dw, dh); ctx.globalAlpha = 1;
-  const dot = (wx, wy, c, s = 2) => { ctx.fillStyle = c; ctx.fillRect(Math.round(ox + wx / TS * k - s / 2), Math.round(oy + wy / TS * k - s / 2), s, s); };
+  ctx.globalAlpha = 0.9; ctx.imageSmoothingEnabled = false; ctx.drawImage(world.mini, ox, oy, world.w * k, world.h * k); ctx.globalAlpha = 1;
+  const dot = (wx, wy, c, s = 2) => { const px = Math.round(ox + wx / TS * k - s / 2), py = Math.round(oy + wy / TS * k - s / 2); if (px < x + 1 || px > x + mapW - 2 || py < y + 10 || py > y + panelH - 3) return; ctx.fillStyle = c; ctx.fillRect(px, py, s, s); };
   for (const q of world.points) dot(q.x, q.y, capColor(q), 3);
   if (world.extract) dot(world.extract.x, world.extract.y, (G.t * 3 | 0) % 2 ? '#6dff4a' : '#2a7d14', 3);
   for (const e of ents) { if (!e.alive || e === p) continue; if (e.team === 'A') dot(e.x, e.y, e.kind === 'truck' ? '#c8e8ff' : '#5aa0ff'); else if (shouldDraw(e)) dot(e.x, e.y, '#ff3a3a'); }
+  // rumbo al objetivo activo en el mapa inferior (no en pantalla)
+  const objPt = (G.objId === 'escolta' ? (G.trucks.find(t => t.alive && !t.done) || world.extract) : world.points[0]) || world.extract;
+  if (objPt) {
+    const ang = Math.atan2(objPt.y - p.y, objPt.x - p.x);
+    const cx = mapX + mmW / 2, cy = mapTop + mmH / 2;
+    const ex = cx + Math.cos(ang) * (mmW / 2 - 2), ey = cy + Math.sin(ang) * (mmH / 2 - 2);
+    ctx.strokeStyle = '#ffd23a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx + Math.cos(ang) * 6, cy + Math.sin(ang) * 6); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.fillStyle = '#ffd23a'; ctx.fillRect(Math.round(ex) - 1, Math.round(ey) - 1, 2, 2);
+  }
   if ((G.t * 4 | 0) % 2) dot(p.x, p.y, '#ffffff', 3);
   ctx.restore();
   x += mapW + gap;
@@ -537,13 +567,32 @@ function drawTelemetry() {
   const mode = G.track ? 'TRK' : (OPTS.autoFire ? 'AUTO' : 'MANUAL');
   let x = 4;
   if (tgt) {
-    const tName = (tgt.name || tgt.kind || 'BLANCO').slice(0, 12);
-    text(`TGT ${tName}  ${tDist}M  BRG ${String(tBrg).padStart(3, '0')}`, x, y, G.track ? '#ff9a6a' : '#ffd23a');
+    const tName = (tgt.name || tgt.kind || 'BLANCO').slice(0, 10);
+    const next = (G.nextLock && G.nextLock !== tgt && G.nextLock.alive) ? G.nextLock : null;
+    const nextTxt = next ? `  [Q] SIG: ${(next.name||next.kind||'').slice(0,6)}` : '';
+    text(`TGT ${tName}  ${tDist}M  BRG ${String(tBrg).padStart(3, '0')}${nextTxt}`, x, y, G.track ? '#ff9a6a' : '#ffd23a');
   } else {
-    text('TGT: SIN BLANCO  [Q] FIJAR  [R] SEGUIR', x, y, '#6a7a6a');
+    const next = (G.nextLock && G.nextLock.alive) ? G.nextLock : null;
+    if (next) text(`SIN BLANCO  [Q] FIJAR: ${(next.name||next.kind||'').slice(0,8)} ${Math.round(dist(next,player)/PXM)}M`, x, y, '#8a9a6a');
+    else text('TGT: SIN BLANCO  [Q] FIJAR  [R] SEGUIR', x, y, '#6a7a6a');
   }
   if (G.thermal) text('TERMICA', W - 92, y, '#ff6ae0', 1, 'right');
   text(mode + (OPTS.autoFire ? ' [ESP]' : ''), W - 4, y, OPTS.autoFire ? '#7dff3a' : '#ffd23a', 1, 'right');
+}
+
+function drawHitIndicator() {
+  if (!G.hitFlash || G.hitFlash <= 0 || !player) return;
+  const a = G.hitDir - (player.ta || player.h); // relativo a la dirección del torso
+  const cx = W / 2, cy = H / 2 - 10, r = 34;
+  ctx.save();
+  ctx.globalAlpha = Math.min(0.9, G.hitFlash * 3);
+  ctx.translate(cx, cy);
+  ctx.rotate(a);
+  ctx.fillStyle = '#ff3a2a';
+  ctx.beginPath(); ctx.moveTo(r + 12, 0); ctx.lineTo(r, -7); ctx.lineTo(r, 7); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ff7a5a';
+  ctx.beginPath(); ctx.moveTo(r + 8, 0); ctx.lineTo(r + 2, -4); ctx.lineTo(r + 2, 4); ctx.closePath(); ctx.fill();
+  ctx.restore();
 }
 
 function drawHUD() {
@@ -552,7 +601,7 @@ function drawHUD() {
   if (G.mode !== 'train' && p && p.alive) { for (const q of world.points) edgeMarker(q.x, q.y, q.name, capColor(q)); if (world.extract) edgeMarker(world.extract.x, world.extract.y, 'EXTRACCION', '#6dff4a'); const lead = G.trucks.find(t => t.alive && !t.done); if (lead) edgeMarker(lead.x, lead.y, 'CONVOY', '#8ac8ff'); }
   if (G.track && G.lock) edgeMarker(G.lock.x, G.lock.y, 'BLANCO', '#ff3a3a');
   drawReticle();
-  drawMissionBar();
+  drawHitIndicator();
   drawBottomPanel();
   drawTelemetry();
   if (!p || !p.alive) {

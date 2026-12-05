@@ -326,9 +326,17 @@ function applyDamage(e, amt, sx, sy, attacker, forceSec) {
   if (!e.alive || amt <= 0) return;
   if (attacker && attacker.team === 'B' && e.team === 'A') amt *= G.enemyDmg || 1;
   e.flash = 0.08; e.lastHitT = G.t; e.lastAttacker = attacker;
-  if (attacker && attacker.isPlayer && e.team !== attacker.team) G.hitMark = Math.max(G.hitMark || 0, 0.12);
+  if (attacker && attacker.isPlayer && e.team !== attacker.team) { G.hitMark = Math.max(G.hitMark || 0, 0.12); G.dmgDealt = (G.dmgDealt || 0) + amt; }
   if (e.ai && attacker && attacker.alive && attacker.team !== e.team) e.ai.hitBy = attacker;
-  if (e.isPlayer) { G.hurt = Math.min(0.35, G.hurt + amt * 0.02); G.shake = Math.max(G.shake, Math.min(6, 1 + amt * 0.3)); SFX.armor(); }
+  if (e.isPlayer) {
+    G.hurt = Math.min(0.35, G.hurt + amt * 0.02);
+    G.shake = Math.max(G.shake, Math.min(6, 1 + amt * 0.3));
+    G.hitDir = Math.atan2(sy - e.y, sx - e.x); // dirección desde donde llega el impacto
+    G.hitFlash = 0.35;
+    G.hitAmt = amt;
+    G.dmgTaken = (G.dmgTaken || 0) + amt;
+    SFX.armor();
+  }
   if (e.kind === 'mech') {
     let sec = forceSec;
     if (!sec) {
@@ -340,6 +348,7 @@ function applyDamage(e, amt, sx, sy, attacker, forceSec) {
     const redirect = { LA: 'LT', RA: 'RT', LT: 'CT', RT: 'CT', LEGS: 'CT', CT: 'CT' };
     while (e.armor[sec] <= 0 && sec !== 'CT') sec = redirect[sec];
     e.armor[sec] -= amt;
+    if (e.isPlayer) { G.hitPart = sec; G.hitPartT = 1.2; }
     if (e.armor[sec] <= 0) { e.armor[sec] = 0; sectionLost(e, sec); }
     if (e.armor.CT <= 0 || e.armor.LEGS <= 0) {
       if (G.mode === 'train' && e.isPlayer) { e.armor = { ...e.maxArmor }; e.heat = 0; msg('BLINDAJE RESTAURADO', '#7fe6ff', 2, 'EN ENTRENAMIENTO NO SE MUERE'); return; }
@@ -347,6 +356,7 @@ function applyDamage(e, amt, sx, sy, attacker, forceSec) {
     }
   } else {
     e.hp -= amt;
+    if (e.isPlayer) { G.hitPart = 'CASCO'; G.hitPartT = 1.2; }
     if (e.hp <= 0) { if (G.mode === 'train' && e.isPlayer) { e.hp = e.maxHp; msg('BLINDAJE RESTAURADO', '#7fe6ff', 2, 'EN ENTRENAMIENTO NO SE MUERE'); return; } kill(e, attacker); }
   }
 }

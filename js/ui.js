@@ -45,7 +45,7 @@ function drawMenu() {
   const showLB = lbLoad().length && (G.t - (G.lbHiT || -99) < 20 || ((G.t / 7) | 0) % 2 === 1);
   if (showLB) drawLB(W / 2, 172, 8);
   else {
-    const L = [['WASD / FLECHAS', 'MOVER'], ['RATON', 'APUNTAR EL TORSO (OPCIONAL)'], ['J · K · L', 'AMETRALLADORA · CAÑON · MISILES'], ['ESPACIO', 'MODO AUTO: DISPARA TODO AL BLANCO'], ['Q / TAB · R', 'FIJAR BLANCO · SEGUIMIENTO'], ['SHIFT', 'PROPULSORES DE SALTO'], ['V · T · B · RUEDA', 'TERMICA · PALETA · MINIMAPA · ZOOM'], ['ESC / P', 'PAUSA']];
+    const L = [['WASD', 'MOVER'], ['RATON', 'APUNTAR EL TORSO (OPCIONAL)'], ['J · K · L', 'AMETRALLADORA · CAÑON · MISILES'], ['ESPACIO', 'MODO AUTO: DISPARA TODO AL BLANCO'], ['Q / TAB · R', 'FIJAR/CICLAR BLANCO · SEGUIMIENTO'], ['1 · 2 · 3 · 4', 'ESCUADRA: SEGUIR / ATACAR / OBJETIVO / LIBRE'], ['SHIFT', 'PROPULSORES DE SALTO'], ['V · T · B · N', 'TERMICA · PALETA · MINIMAPA · ZOOM MAPA'], ['ESC / P / O', 'PAUSA / OPCIONES']];
     L.forEach((l, i) => { text(l[0], W / 2 - 6, 172 + i * 7, '#7fe6ff', 1, 'right'); text(l[1], W / 2 + 6, 172 + i * 7, '#c8d0c0'); });
   }
   if ((G.t * 2 | 0) % 2) text(TOUCH ? 'TOCA UN MODO' : 'ENTER O CLIC PARA ENTRAR', W / 2, H - 9, '#fff', 1, 'center');
@@ -159,7 +159,7 @@ function drawVehPreview(id, pv, x, y) {
 }
 
 // ---------- pausa ----------
-const PAUSE_OPTS = ['CONTINUAR', 'HANGAR', 'MENU PRINCIPAL', 'OPCIONES', 'SONIDO'];
+const PAUSE_OPTS = ['CONTINUAR', 'HANGAR', 'MENU PRINCIPAL', 'OPCIONES / TECLAS', 'SONIDO'];
 function pauseAction(i) {
   if (i === 0) G.state = 'play';
   else if (i === 1) { restoreSettings(); G.state = 'hangar'; setJetSound(false); }
@@ -173,7 +173,7 @@ function updatePause() {
   if (pressed.escape || pressed.p) { G.state = 'play'; return; }
   if (pressed.arrowup || pressed.w || pressed.padu) G.pauseSel = (G.pauseSel + n - 1) % n;
   if (pressed.arrowdown || pressed.s || pressed.padd) G.pauseSel = (G.pauseSel + 1) % n;
-  if (pressed.h) return pauseAction(1); if (pressed.m) return pauseAction(2);
+  if (pressed.h) return pauseAction(1); if (pressed.m) return pauseAction(2); if (pressed.o) return pauseAction(3);
   if (pressed.enter || pressed[' ']) return pauseAction(G.pauseSel);
   const mx = umx(), my = umy();
   PAUSE_OPTS.forEach((o, i) => { const y = 90 + i * 14; if (mx > 170 && mx < 310 && my > y - 3 && my < y + 10) { if (mouse.moved > 0) G.pauseSel = i; if (pressed.lmb) pauseAction(i); } });
@@ -187,7 +187,7 @@ function drawPause() {
     ctx.fillStyle = sel ? 'rgba(20,60,30,0.95)' : 'rgba(0,12,4,0.7)'; ctx.fillRect(170, y - 3, 140, 12);
     text(v, W / 2, y, sel ? '#fff' : '#a8c0a8', 1, 'center');
   });
-  text('ENTER ELEGIR · ESC CONTINUAR · H HANGAR · M MENU', W / 2, H - 20, '#7a8a7a', 1, 'center');
+  text('ENTER ELEGIR · ESC CONTINUAR · H HANGAR · M MENU · O TECLAS', W / 2, H - 20, '#7a8a7a', 1, 'center');
 }
 
 // ---------- resultado ----------
@@ -204,8 +204,18 @@ function drawResult() {
   text(r.win ? 'VICTORIA' : 'DERROTA', W / 2, 30, r.win ? '#7dff3a' : '#ff3a3a', 5, 'center');
   if (r.sector) text(r.campOver ? 'CAMPAÑA TERMINADA EN EL SECTOR ' + r.sector + ' · TOTAL ' + r.campScore + ' PUNTOS' : 'SECTOR ' + r.sector + ' SUPERADO · SIGUIENTE: SECTOR ' + r.next, W / 2, 88, r.campOver ? '#ff9a3a' : '#7fe6ff', 1, 'center');
   text(r.reason, W / 2, 76, '#e8f0d0', 1, 'center');
-  const L = [['OBJETIVO', OBJECTIVES[G.objI].name + ' · ' + MAPS[G.mapI].name], ['TIEMPO', fmtT(r.time)], ['DERRIBOS PROPIOS', '' + r.kills], ['BONUS', '' + Math.round(r.bonus)], ['PUNTOS', '' + Math.round(r.score)], ['RECORD', '' + Math.round(r.rec)], ['CREDITOS', '+' + r.earn + ' (TOTAL ' + credits() + ')']];
-  L.forEach((l, i) => { text(l[0], W / 2 - 8, 102 + i * 11, '#6a9a7a', 1, 'right'); text(l[1], W / 2 + 8, 102 + i * 11, i === 6 ? '#5aa0ff' : '#fff'); });
+  const L = [
+    ['OBJETIVO', OBJECTIVES[G.objI].name + ' · ' + MAPS[G.mapI].name],
+    ['TIEMPO', fmtT(r.time)],
+    ['DERRIBOS PROPIOS', '' + r.kills],
+    ['BAJAS ENEMIGAS / ALIADAS', (r.enemyLosses || 0) + ' / ' + (r.alliedLosses || 0)],
+    ['DAÑO HECHO / RECIBIDO', (r.dmgDealt || 0) + ' / ' + (r.dmgTaken || 0)],
+    ['BONUS', '' + Math.round(r.bonus)],
+    ['PUNTOS', '' + Math.round(r.score)],
+    ['RECORD', '' + Math.round(r.rec)],
+    ['CREDITOS', '+' + r.earn + ' (TOTAL ' + credits() + ')'],
+  ];
+  L.forEach((l, i) => { text(l[0], W / 2 - 8, 98 + i * 10, '#6a9a7a', 1, 'right'); text(l[1], W / 2 + 8, 98 + i * 10, i === 8 ? '#5aa0ff' : '#fff'); });
   if ((r.newRec || (r.campOver && r.qualifies)) && (G.t * 3 | 0) % 2) text('¡NUEVO RECORD!', W / 2, 186, '#ffd23a', 2, 'center');
   if (G.resultT > 1 && (G.t * 2 | 0) % 2) text(TOUCH ? 'TOCA PARA VOLVER AL HANGAR' : 'ENTER: HANGAR · ESC: MENU', W / 2, H - 14, '#fff', 1, 'center');
 }

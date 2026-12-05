@@ -11,21 +11,45 @@ const touchPlaying = () => G.state === 'play' && G.view === 'pilot' && player &&
 function onBlur() { if (G.state === 'play') { G.state = 'pause'; G.pauseSel = 0; setJetSound(false); } }
 
 // ---------- jugador ----------
-function visibleEnemies() { return ents.filter(o => o.alive && o.team !== player.team && !o.done && o.kind !== 'truck' && visToPlayer(o)); }
+function visibleEnemies() {
+  return ents.filter(o => o.alive && o.team !== player.team && !o.done && o.kind !== 'truck' && visToPlayer(o))
+    .sort((a, b) => targetScore(a) - targetScore(b));
+}
+function targetScore(o) {
+  // prioriza: enemigo cercano y peligroso (mech/vehículo armado), y el que te está atacando
+  const d = dist(o, player);
+  const threat = o.kind === 'mech' ? 0 : o.kind === 'tank' ? 40 : o.kind === 'heli' || o.kind === 'plane' ? 60 : 80;
+  const aggro = (o.ai && o.ai.target === player) ? -120 : 0;
+  const damaged = (o.lastHitT && G.t - o.lastHitT < 3) ? -30 : 0;
+  return d + threat + aggro + damaged;
+}
 function lockNearest() {
-  const v = visibleEnemies().sort((a, b) => dist(a, player) - dist(b, player));
-  if (!v.length) { msg('SIN BLANCOS VISIBLES', '#ff9a3a', 1.2); SFX.deny(); return; }
-  G.lock = v[0]; G.track = true; SFX.lock(); lesson('lock');
+  const v = visibleEnemies();
+  if (!v.length) { msg('SIN BLANCOS VISIBLES', '#ff9a3a', 1.2); SFX.deny(); G.nextLock = null; return; }
+  G.lock = v[0]; G.track = true; G.nextLock = v[1] || null; SFX.lock(); lesson('lock');
 }
 function cycleTarget(d) {
-  const v = visibleEnemies().sort((a, b) => dist(a, player) - dist(b, player)); if (!v.length) return;
-  const i = v.indexOf(G.lock); G.lock = v[(i + d + v.length) % v.length]; G.track = true; SFX.lock();
+  const v = visibleEnemies();
+  if (!v.length) { msg('SIN BLANCOS VISIBLES', '#ff9a3a', 1.2); SFX.deny(); G.nextLock = null; return; }
+  const i = Math.max(0, v.indexOf(G.lock));
+  const ni = G.lock ? (i + d + v.length) % v.length : 0;
+  G.lock = v[ni]; G.track = true; G.nextLock = v[(ni + 1) % v.length] || null; SFX.lock(); lesson('lock');
+}
+function ensureLockFresh() {
+  const v = visibleEnemies();
+  if (G.lock && (!G.lock.alive || !visToPlayer(G.lock))) { G.lock = null; G.track = false; }
+  if (!G.lock) G.nextLock = v[0] || null;
+  else { const i = v.indexOf(G.lock); G.nextLock = v[(i + 1) % v.length] || null; }
 }
 function fireGroup(p, g, tgt, ax, ay) {
   let n = 0;
   for (const w of p.weapons) {
     if (w.g !== g || w.cd > 0 || !mountOk(p, w)) continue;
-    if (tgt && w.def.type !== 'bomb' && Math.hypot(tgt.x - p.x, tgt.y - p.y) > w.def.range * PXM) continue;
+    const d = tgt ? Math.hypot(tgt.x - p.x, tgt.y - p.y) : Infinity;
+    const inRange = !tgt || w.def.type === 'bomb' || d <= w.def.range * PXM;
+    // misiles: solo con blanco válido y en alcance (evita vaciar andanadas al aire)
+    if (w.def.type === 'missile' && (!tgt || !inRange)) continue;
+    if (!inRange) continue;
     fireWeapon(p, w, w.def.type === 'bomb' ? null : tgt, ax, ay, 0); n++;
   }
   if (n) lesson('g' + (g + 1));
@@ -41,9 +65,10 @@ function updatePlayer(dt) {
   if (pad && pad.aimMag > 0.35) { aimMode = 'pad'; G.keyAim = Math.atan2(pad.ay, pad.ax); G.track = false; }
   if (TOUCH && TCH.fire) { aimMode = 'touch'; G.keyAim = TCH.aim; keyFire = true; G.track = false; }
   if (OPTS.pointer && (mouse.moved > 6 || mouse.down || mouse.rdown) && !TOUCH) { aimMode = 'mouse'; if (G.track && mouse.moved > 6) { G.track = false; G.lock = null; } }
-  if (PA('lock') || pressed.tab) lockNearest();
+  if (PA('lock') || pressed.tab) { if (G.lock) cycleTarget(1); else lockNearest(); }
   if (PA('track')) { if (G.track) { G.track = false; G.lock = null; msg('SEGUIMIENTO DESACTIVADO', '#7fe6ff', 1); } else lockNearest(); }
   if (G.track && G.lock && (!G.lock.alive || !visToPlayer(G.lock))) { G.track = false; G.lock = null; msg('BLANCO PERDIDO', '#ff9a3a', 1.2); }
+  ensureLockFresh();
   let tgt = null, ax, ay;
   if (G.track && G.lock) { tgt = G.lock; ax = tgt.x; ay = tgt.y; }
   else if (aimMode === 'mouse' && OPTS.pointer) {
@@ -132,6 +157,8 @@ function resetWorldState() {
   player = null; G.lock = null; G.track = false; G.hover = null; G.thermal = false; G.score = 0; G.kills = 0; G.missionT = 0; G.respawns = [];
   G.msgT = 0; G.ejectT = 0; G.squadOrder = 'free'; G.squadTarget = null; G.squadPoint = -1; G.trucks = []; G.cap = null; G.cq = null; G.view = 'pilot';
   G.delivered = 0; G.lost = 0; G.result = null; G.inten = 0; aimMode = TOUCH ? 'touch' : (OPTS.pointer ? 'mouse' : 'keys');
+  G.hitFlash = 0; G.hitDir = 0; G.hitPart = null; G.hitPartT = 0; G.nextLock = null; G.mapZoom = G.mapZoom || 1;
+  G.dmgDealt = 0; G.dmgTaken = 0;
 }
 function playerSpec() { const h = loadHangar(); return { chId: h.ch, cfg: h.cfg, upg: true }; }
 function freeSpot(cx, cy, r, R) {
@@ -278,11 +305,11 @@ function countIn(p, r) { let a = 0, b = 0; for (const e of ents) { if (!e.alive 
 function updateBattle(dt) {
   const o = G.objId;
   // órdenes a la escuadra
-  if (G.mode === 'battle' && G.view === 'pilot') {
-    if (pressed['1'] || pressed.padu) squadOrder('follow');
-    if (pressed['2'] || pressed.padr) squadOrder('attack');
-    if (pressed['3'] || pressed.padd) squadOrder('objective');
-    if (pressed['4'] || pressed.padl) squadOrder('free');
+  if ((G.mode === 'battle' || G.mode === 'camp') && G.view === 'pilot') {
+    if (pressed['1']) squadOrder('follow');
+    if (pressed['2']) squadOrder('attack');
+    if (pressed['3']) squadOrder('objective');
+    if (pressed['4']) squadOrder('free');
     // eyección voluntaria
     if (player && player.alive && KA('eject')) { G.ejectT += dt; if (G.ejectT >= 1.2) { G.ejectT = 0; msg('¡EYECCIÓN!', '#ff6a3a', 2); kill(player, null); } } else G.ejectT = 0;
   }
@@ -379,7 +406,10 @@ function endMission(win, reason) {
   addCredits(G.earn);
   const key = 'rec_' + (G.campaign ? 'camp' : G.mode) + '_' + G.objId, rec = store.get(key, 0), newRec = !G.campaign && G.score > rec;
   if (newRec) store.set(key, G.score);
-  G.result = { win, reason, score: G.score, kills: G.kills, time: G.missionT, bonus, newRec, rec: Math.max(rec, G.score), earn: G.earn };
+  const alliedLosses = G.respawns.filter(r => r.team === 'A').length + ents.filter(e => !e.alive && e.team === 'A' && e.spec && !e.isPlayer).length;
+  const enemyLosses = G.respawns.filter(r => r.team === 'B').length + ents.filter(e => !e.alive && e.team === 'B' && (e.spec || e.support)).length;
+  G.result = { win, reason, score: G.score, kills: G.kills, time: G.missionT, bonus, newRec, rec: Math.max(rec, G.score), earn: G.earn,
+    dmgDealt: Math.round(G.dmgDealt || 0), dmgTaken: Math.round(G.dmgTaken || 0), alliedLosses, enemyLosses };
   if (G.campaign) campaignResult(win);
   G.state = 'result'; G.resultT = 0; setJetSound(false);
   if (win) SFX.win(); else SFX.lose();
@@ -389,6 +419,7 @@ function endMission(win, reason) {
 function updateMission(dt) {
   pathBudget = 3;
   if (PA('minimap') && G.mode !== 'train') { OPTS.mini = !OPTS.mini; saveOpts(); }
+  if (pressed['n']) { G.mapZoom = ((G.mapZoom || 1) % 3) + 1; msg('MAPA ZOOM x' + G.mapZoom, '#7fe6ff', 0.8); SFX.sw(); }
   if (PA('thermal') && G.view === 'pilot') { G.thermal = !G.thermal; SFX.sw(); lesson('thermal'); }
   if (PA('palette')) { PALI = (PALI + 1) % PALETTES.length; store.set('pal', PALI); msg('PALETA CRT: ' + PALETTES[PALI][0], '#c8d0c0', 1.2); }
   if (mouse.wheel && G.view === 'pilot') { setZoom(clamp(ZI + Math.sign(mouse.wheel), 0, ZOOMS.length - 1)); }
@@ -413,6 +444,8 @@ function updateMission(dt) {
     }
     if (!player || !player.alive || G.view !== 'pilot') setJetSound(false);
     separate(); updateProjs(dt); updateVisibility(dt); updateFx(dt); updateLanes(dt);
+    if (G.hitFlash > 0) G.hitFlash = Math.max(0, G.hitFlash - dt);
+    if (G.hitPartT > 0) G.hitPartT = Math.max(0, G.hitPartT - dt);
     if (G.mode === 'train') updateTraining(dt); else { updateBattle(dt); updateSupport(dt); }
     let n = 0; if (player && player.alive) for (const e of ents) if (e.alive && e.team !== 'A' && e.kind === 'mech' && Math.hypot(e.x - player.x, e.y - player.y) < 260) n++;
     G.inten += (clamp(n / 4, 0, 1) - G.inten) * Math.min(1, dt * 1.5);

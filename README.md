@@ -27,12 +27,12 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 | Clic der. / F / K (mantener) | Cañón: dispara solo en cuanto recarga |
 | Espacio / E | Andanada de misiles guiados hacia donde apuntas (persiguen al enemigo bajo la mira) |
 | Flechas | Sin ratón: apuntar y disparar G1 |
-| Q / Tab · R | Fijar el enemigo visible más cercano (seguimiento) · seguimiento on/off; → / ← cambian de blanco |
+| Q / Tab · R | Fijar/ciclar blanco visible · seguimiento on/off |
+| 1 · 2 · 3 · 4 | Escuadra: seguidme · atacad mi blanco · al objetivo · libre acción |
 | Shift (mantener) | Propulsores de salto |
-| V · T · B | Visión térmica · paleta CRT (color / ámbar / fósforo verde) · minimapa on/off |
+| V · T · B · N | Visión térmica · paleta CRT · minimapa on/off · zoom del mapa táctico |
 | Rueda / + − | Zoom de cámara |
-| M · Esc / P | Sonido · pausa (H hangar, M menú) |
-| 1 · 2 · 3 · 4 | Batalla: seguidme · atacad mi blanco · al objetivo · libre acción |
+| M · O · Esc / P | Sonido · opciones/teclas · pausa (H hangar, M menú, O teclas) |
 | Z (mantener) | Batalla: eyección voluntaria |
 | O · N · I | Entrenamiento: blancos armados · nueva diana · panel de lecciones |
 
