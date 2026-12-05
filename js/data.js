@@ -61,16 +61,16 @@ const SECTIONS = ['LA', 'LT', 'CT', 'RT', 'RA', 'LEGS'];
 const HEATSINK_PER_TON = 0.8;
 
 const CHASSIS = [
-  { id: 'halcon', name: 'HALCÓN', cls: 'LIGERO', L: 'L', tons: 35, scale: 0.82, maxSpeed: 21, turnRate: 1.5, torso: 3.2, dissip: 6, weaponTons: 9, jump: 1.0,
+  { id: 'halcon', name: 'HALCÓN', cls: 'LIGERO', L: 'L', tons: 35, scale: 0.82, maxSpeed: 23, turnRate: 1.8, torso: 3.8, dissip: 6, weaponTons: 9, jump: 1.1,
     armor: { CT: 48, LT: 32, RT: 32, LA: 22, RA: 22, LEGS: 40 }, hard: { LA: 'E', LT: 'M', RT: 'E', RA: 'E' },
     loadout: { LA: 'laser', LT: 'srm4', RT: 'laserS', RA: 'laser' }, colors: { base: '#8a8a70', dark: '#30332c', accent: '#3a90c0' } },
-  { id: 'centinela', name: 'CENTINELA', cls: 'MEDIO', L: 'M', tons: 55, scale: 1, maxSpeed: 16, turnRate: 1.15, torso: 2.8, dissip: 7, weaponTons: 15, jump: 0.85,
+  { id: 'centinela', name: 'CENTINELA', cls: 'MEDIO', L: 'M', tons: 55, scale: 1, maxSpeed: 17.5, turnRate: 1.4, torso: 3.2, dissip: 7, weaponTons: 15, jump: 0.95,
     armor: { CT: 70, LT: 45, RT: 45, LA: 32, RA: 32, LEGS: 55 }, hard: { LA: 'E', LT: 'M', RT: 'E', RA: 'EB' },
     loadout: { LA: 'laser', LT: 'lrm6', RT: 'laser', RA: 'ppc' }, colors: { base: '#7d8068', dark: '#30332c', accent: '#c4561e' } },
-  { id: 'titan', name: 'TITÁN', cls: 'PESADO', L: 'P', tons: 75, scale: 1.15, maxSpeed: 12.5, turnRate: 0.9, torso: 2.4, dissip: 8, weaponTons: 24, jump: 0.65,
+  { id: 'titan', name: 'TITÁN', cls: 'PESADO', L: 'P', tons: 75, scale: 1.15, maxSpeed: 13.5, turnRate: 1.1, torso: 2.8, dissip: 8, weaponTons: 24, jump: 0.75,
     armor: { CT: 95, LT: 62, RT: 62, LA: 45, RA: 45, LEGS: 75 }, hard: { LA: 'EB', LT: 'M', RT: 'ME', RA: 'EB' },
     loadout: { LA: 'laserL', LT: 'lrm10', RT: 'srm4', RA: 'ac10' }, colors: { base: '#6a7060', dark: '#262822', accent: '#b0a030' } },
-  { id: 'goliat', name: 'GOLIAT', cls: 'ASALTO', L: 'A', tons: 95, scale: 1.3, maxSpeed: 9.5, turnRate: 0.7, torso: 2.0, dissip: 9, weaponTons: 34, jump: 0.45,
+  { id: 'goliat', name: 'GOLIAT', cls: 'ASALTO', L: 'A', tons: 95, scale: 1.3, maxSpeed: 10.5, turnRate: 0.85, torso: 2.4, dissip: 9, weaponTons: 34, jump: 0.55,
     armor: { CT: 125, LT: 85, RT: 85, LA: 60, RA: 60, LEGS: 100 }, hard: { LA: 'EB', LT: 'M', RT: 'M', RA: 'EB' },
     loadout: { LA: 'ppc', LT: 'lrm10', RT: 'lrm10', RA: 'ac10' }, colors: { base: '#5c5a58', dark: '#222020', accent: '#a02820' } },
 ];
@@ -98,8 +98,8 @@ function optionsFor(ch, mount) { const allowed = ch.hard[mount]; return [null, .
 function usedTons(cfg) { return Object.values(cfg).reduce((t, s) => t + (s.w ? WEAPONS[s.w].tons : 0), 0); }
 function defaultConfig(ch) { const cfg = {}; for (const m of MOUNTS) cfg[m] = { w: ch.loadout[m] || null, g: defaultGroup(ch.loadout[m]) }; return cfg; }
 function jumpHeight(j) {
-  const burn = 1.4 + 0.8 * j, acc = 34 + 12 * j - GRAV;
-  const v0 = 8, cap = 18;
+  const burn = 1.6 + 0.9 * j, acc = 38 + 14 * j - GRAV;
+  const v0 = 14, cap = 22;
   const vmax = Math.min(cap, v0 + acc * burn), t1 = Math.max(0, (cap - v0) / acc);
   return Math.round(t1 < burn ? (v0 + cap) / 2 * t1 + cap * (burn - t1) + cap * cap / 48 : (v0 + vmax) / 2 * burn + vmax * vmax / 48);
 }

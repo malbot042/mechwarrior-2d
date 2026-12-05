@@ -84,7 +84,7 @@ function driveMech(e, dt, want, mag = 1) {
     let tvx = 0, tvy = 0;
     const moving = want != null && powered && mag > 0.05;
     if (moving) { tvx = Math.cos(want) * vmax * clamp(mag, 0, 1); tvy = Math.sin(want) * vmax * clamp(mag, 0, 1); }
-    const acc = (moving ? 4.5 : 7) * e.maxSpd * (55 / ((inf ? 10 : e.ch.tons) + 20)) * dt;
+    const acc = (moving ? 6 : 8) * e.maxSpd * (58 / ((inf ? 10 : e.ch.tons) + 20)) * dt;
     const dx = tvx - e.vx, dy = tvy - e.vy, dl = Math.hypot(dx, dy);
     if (dl <= acc || dl < 1e-6) { e.vx = tvx; e.vy = tvy; } else { e.vx += dx / dl * acc; e.vy += dy / dl * acc; }
     e.spd = Math.hypot(e.vx, e.vy);
@@ -111,18 +111,18 @@ function driveMech(e, dt, want, mag = 1) {
   const jetOn = e.kind === 'mech' && e.jet && e.fuel > 0 && powered && e.jump > 0;
   if (jetOn) {
     if (!e.air) {
-      e.vz = 8; // despegue más decidido para salvar obstáculos
-      const imp = e.maxSpd * 0.85, ia = e.spd > 4 ? Math.atan2(e.vy, e.vx) : e.h;
+      e.vz = 14; // despegue más decidido para salvar obstáculos
+      const imp = e.maxSpd * 1.0, ia = e.spd > 4 ? Math.atan2(e.vy, e.vx) : e.h;
       e.vx += Math.cos(ia) * imp; e.vy += Math.sin(ia) * imp;
       e.air = true; e.landT = 0;
     }
-    e.vz = Math.min(18, e.vz + (34 + 12 * e.jump - GRAV) * dt);
+    e.vz = Math.min(22, e.vz + (38 + 14 * e.jump - GRAV) * dt);
     // impulso horizontal sostenido en salto (escape/avance), controlable con WASD
     const ia = want != null ? want : (e.spd > 2 ? Math.atan2(e.vy, e.vx) : e.h);
-    const boost = e.maxSpd * (want != null ? 1.05 : 0.85);
-    e.vx = approach(e.vx, Math.cos(ia) * boost, 22 * dt);
-    e.vy = approach(e.vy, Math.sin(ia) * boost, 22 * dt);
-    e.fuel = Math.max(0, e.fuel - dt / ((1.4 + 0.8 * e.jump) * (e.fuelMul || 1))); e.heat += 12 * dt; e.landT = 0;
+    const boost = e.maxSpd * (want != null ? 1.15 : 0.95);
+    e.vx = approach(e.vx, Math.cos(ia) * boost, 28 * dt);
+    e.vy = approach(e.vy, Math.sin(ia) * boost, 28 * dt);
+    e.fuel = Math.max(0, e.fuel - dt / ((1.6 + 0.9 * e.jump) * (e.fuelMul || 1))); e.heat += 10 * dt; e.landT = 0;
     if (Math.random() < dt * 40) for (const s of [-1, 1]) { const bx = e.x - Math.cos(e.ta) * e.r * 0.5 - Math.sin(e.ta) * s * e.r * 0.4, by = e.y - Math.sin(e.ta) * e.r * 0.5 + Math.cos(e.ta) * s * e.r * 0.4; parts.push({ x: bx, y: by, vx: rand(-10, 10), vy: rand(-10, 10), life: rand(0.2, 0.4), max: 0.4, c: pick(['#fff3b0', '#ffc040', '#ff7a20']), sz: 2, drag: 3, glow: true, z: e.z }); }
   }
   e.jetVis = jetOn;
@@ -142,12 +142,12 @@ function driveMech(e, dt, want, mag = 1) {
   e.blocked = r.hx || r.hy;
   if (e.air) {
     // en el aire mantiene impulso para poder saltar por encima de edificios/obstáculos
-    if (r.hx) e.vx *= 0.75;
-    if (r.hy) e.vy *= 0.75;
+    if (r.hx) e.vx *= 0.82;
+    if (r.hy) e.vy *= 0.82;
   } else if (e.kind === 'mech') {
     // en suelo desliza por paredes, pero si está activando salto no mata el avance
-    if (r.hx) e.vx = jetOn ? e.vx * 0.85 : 0;
-    if (r.hy) e.vy = jetOn ? e.vy * 0.85 : 0;
+    if (r.hx) e.vx = jetOn ? e.vx * 0.92 : 0;
+    if (r.hy) e.vy = jetOn ? e.vy * 0.92 : 0;
     e.spd = Math.hypot(e.vx, e.vy);
   } else if (e.blocked) e.spd *= 0.6;
   const tt = tAt(e.x, e.y); const wasWater = e.inWater;
