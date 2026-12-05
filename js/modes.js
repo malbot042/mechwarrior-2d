@@ -496,7 +496,7 @@ function endMission(win, reason) {
 function updateMission(dt) {
   pathBudget = 3;
   if (PA('minimap') && G.mode !== 'train') { OPTS.mini = !OPTS.mini; saveOpts(); }
-  if (pressed['n'] && G.mode !== 'train') { G.mapZoom = ((G.mapZoom || 1) % 3) + 1; msg('MAPA ZOOM x' + G.mapZoom, '#7fe6ff', 0.8); SFX.sw(); }
+  if (pressed.z) { G.mapZoom = ((G.mapZoom || 1) % 3) + 1; msg('MAPA ZOOM x' + G.mapZoom, '#7fe6ff', 0.8); SFX.sw(); }
   if (PA('thermal') && G.view === 'pilot') { G.thermal = !G.thermal; SFX.sw(); lesson('thermal'); }
   if (PA('palette')) { PALI = (PALI + 1) % PALETTES.length; store.set('pal', PALI); msg('PALETA CRT: ' + PALETTES[PALI][0], '#c8d0c0', 1.2); }
   if (mouse.wheel && G.view === 'pilot') { setZoom(clamp(ZI + Math.sign(mouse.wheel), 0, ZOOMS.length - 1)); }

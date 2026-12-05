@@ -31,10 +31,10 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 | 1 · 2 · 3 · 4 | Escuadra: seguidme · atacad mi blanco · al objetivo · libre acción |
 | Shift (mantener) | Propulsores de salto |
 | C | Cortina de humo (bloquea visión enemiga, recarga 18 s) |
-| V · T · B · N | Visión térmica · paleta CRT · minimapa on/off · zoom del mapa táctico |
+| V · T · B · Z | Visión térmica · paleta CRT · minimapa on/off · zoom mapa/radar |
 | Rueda / + − | Zoom de cámara |
 | M · O · Esc / P | Sonido · opciones/teclas · pausa (H hangar, M menú, O teclas) |
-| Z (mantener) | Batalla: eyección voluntaria |
+| X (mantener) | Batalla: eyección voluntaria |
 | O · N · I | Entrenamiento: blancos armados · nuevo blanco (según el tipo elegido) · panel de lecciones |
 
 Sólo se dispara con el torso encarado a la mira: la retícula es verde (*FUEGO*) con un enemigo debajo, cian (*LIBRE*) sin enemigo, ámbar mientras gira el torso y roja fuera de arco. Con blanco, las armas que no llegan no disparan (*LEJOS*); sin blanco, cada arma llega hasta su alcance.

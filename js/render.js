@@ -322,7 +322,7 @@ function drawMsg() {
   ctx.globalAlpha = 1;
 }
 function drawMissionBar() {
-  const baseY = H - 58 - 12 - 28; // above bottom panel
+  const baseY = H - 58 - (G.telH || 28) - 28; // above bottom panel
   if (G.mode === 'train') { box(W / 2 - 170, baseY, 340, 14); text('ENTRENAMIENTO · ' + MAPS[G.mapI].name + ' · ' + TIMES[G.timeI].name + '  ·  ' + (G.trainArmed ? 'ARMADOS [O]' : 'DESARMADOS [O]') + '  [N] DIANA  [I] LECCIONES', W / 2, baseY + 4, '#7fe6ff', 1, 'center'); return; }
   const o = OBJECTIVES[G.objI], left = G.timeLimit - G.missionT;
   box(W / 2 - 120, baseY, 240, 26);
@@ -519,7 +519,8 @@ function drawWeaponsCompact(x, y, w, h) {
 function drawBottomPanel() {
   const p = player; if (!p || !p.alive) return;
   const panelH = 58;
-  const y = H - panelH - 12; // above telemetry line
+  const telH = G.telH || 28;
+  const y = H - panelH - telH; // above telemetry panel
   ctx.fillStyle = 'rgba(0,8,3,0.86)'; ctx.fillRect(0, y, W, panelH);
   ctx.fillStyle = '#1d3a1d'; ctx.fillRect(0, y, W, 1);
 
@@ -539,7 +540,7 @@ function drawBottomPanel() {
   if (showMap) {
   box(x, y + 2, mapW, panelH - 4, 'rgba(0,10,4,0.85)');
   const mz = G.mapZoom || 1;
-  text('MAPA x' + mz, x + 3, y + 4, '#6a8a6a');
+  text('MAP/RDR x' + mz, x + 3, y + 4, '#6a8a6a');
   const mapX = x + 2, mapTop = y + 11, mmW = mapW - 4, mmH = panelH - 15;
   const baseK = Math.min(mmW / world.w, mmH / world.h);
   const k = baseK * mz;
@@ -556,16 +557,22 @@ function drawBottomPanel() {
   for (const q of world.points) dot(q.x, q.y, capColor(q), 3);
   if (world.extract) dot(world.extract.x, world.extract.y, (G.t * 3 | 0) % 2 ? '#6dff4a' : '#2a7d14', 3);
   for (const e of ents) { if (!e.alive || e === p) continue; if (e.team === 'A') dot(e.x, e.y, e.kind === 'truck' ? '#c8e8ff' : '#5aa0ff'); else if (shouldDraw(e)) dot(e.x, e.y, '#ff3a3a'); }
+  // radar superpuesto al mapa
+  const pcx = ox + p.x / TS * k, pcy = oy + p.y / TS * k;
+  const rr = (RADAR_R / TS) * k;
+  ctx.strokeStyle = 'rgba(80,255,120,0.22)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(pcx, pcy, rr, 0, 6.283); ctx.stroke();
+  ctx.beginPath(); ctx.arc(pcx, pcy, rr * 0.5, 0, 6.283); ctx.stroke();
+  const sw = G.t * 2.4; ctx.strokeStyle = 'rgba(125,255,58,0.35)';
+  ctx.beginPath(); ctx.moveTo(pcx, pcy); ctx.lineTo(pcx + Math.cos(sw) * rr, pcy + Math.sin(sw) * rr); ctx.stroke();
   // rumbo al objetivo activo en el mapa inferior (no en pantalla)
   const objPt = (G.objId === 'escolta' ? (G.trucks.find(t => t.alive && !t.done) || world.extract) : world.points[0]) || world.extract;
   if (objPt) {
     const ang = Math.atan2(objPt.y - p.y, objPt.x - p.x);
-    const cx = mapX + mmW / 2, cy = mapTop + mmH / 2;
-    const ex = cx + Math.cos(ang) * (mmW / 2 - 2), ey = cy + Math.sin(ang) * (mmH / 2 - 2);
-    ctx.strokeStyle = '#ffd23a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx + Math.cos(ang) * 6, cy + Math.sin(ang) * 6); ctx.lineTo(ex, ey); ctx.stroke();
-    ctx.fillStyle = '#ffd23a'; ctx.fillRect(Math.round(ex) - 1, Math.round(ey) - 1, 2, 2);
+    ctx.strokeStyle = '#ffd23a'; ctx.beginPath(); ctx.moveTo(pcx + Math.cos(ang) * 6, pcy + Math.sin(ang) * 6); ctx.lineTo(pcx + Math.cos(ang) * Math.min(rr, 40), pcy + Math.sin(ang) * Math.min(rr, 40)); ctx.stroke();
   }
   if ((G.t * 4 | 0) % 2) dot(p.x, p.y, '#ffffff', 3);
+  ctx.strokeStyle = '#7dff3a'; ctx.beginPath(); ctx.moveTo(pcx, pcy); ctx.lineTo(pcx + Math.cos(p.ta) * 6, pcy + Math.sin(p.ta) * 6); ctx.stroke();
   ctx.restore();
   x += mapW + gap;
   }
@@ -574,33 +581,77 @@ function drawBottomPanel() {
 
 function drawTelemetry() {
   const p = player; if (!p || !p.alive) return;
-  const y = H - 8;
-  ctx.fillStyle = 'rgba(0,10,4,0.92)'; ctx.fillRect(0, H - 12, W, 12);
-  ctx.fillStyle = '#1d3a1d'; ctx.fillRect(0, H - 12, W, 1);
+  const telH = 28; G.telH = telH;
+  const y0 = H - telH;
+  // panel de cabina (diferenciado)
+  ctx.fillStyle = '#07140d'; ctx.fillRect(0, y0, W, telH);
+  ctx.fillStyle = '#2a5a3a'; ctx.fillRect(0, y0, W, 1); ctx.fillRect(0, y0 + telH - 1, W, 1);
+  ctx.fillStyle = '#163020'; for (let x = 0; x < W; x += 24) ctx.fillRect(x, y0 + 1, 1, telH - 2);
+  ctx.strokeStyle = '#3a7a50'; ctx.strokeRect(2, y0 + 2, W - 4, telH - 4);
+  // tornillos/esquinas de cabina
+  ctx.fillStyle = '#6a8a6a'; for (const [cx, cy] of [[4, y0 + 4], [W - 5, y0 + 4], [4, y0 + telH - 5], [W - 5, y0 + telH - 5]]) ctx.fillRect(cx, cy, 1, 1);
+
   const tgt = (G.track && G.lock) || G.hover;
-  const tDist = tgt ? Math.round(Math.hypot(tgt.x - p.x, tgt.y - p.y) / PXM) : null;
-  const tBrg = tgt ? ((Math.round((Math.atan2(tgt.y - p.y, tgt.x - p.x) * 180 / Math.PI) % 360) + 360) % 360) : null;
   const mode = G.track ? 'TRK' : (OPTS.autoFire ? 'AUTO' : 'MANUAL');
-  let x = 4;
+
+  // bloque izquierdo: etiqueta de sistema
+  box(6, y0 + 5, 54, telH - 10, 'rgba(10,30,18,0.9)');
+  text('MFD-1', 9, y0 + 7, '#7fe6ff');
+  text('TELEMETRIA', 9, y0 + 15, '#6a9a7a');
+
   if (tgt) {
-    const tName = (tgt.name || tgt.kind || 'BLANCO').slice(0, 8);
-    const next = (G.nextLock && G.nextLock !== tgt && G.nextLock.alive) ? G.nextLock : null;
-    const nextTxt = next ? ` [Q]${(next.name||next.kind||'').slice(0,4)}` : '';
+    const tName = (tgt.name || tgt.kind || 'BLANCO').slice(0, 10);
+    const distM = Math.round(Math.hypot(tgt.x - p.x, tgt.y - p.y) / PXM);
+    const brg = ((Math.round((Math.atan2(tgt.y - p.y, tgt.x - p.x) * 180 / Math.PI) % 360) + 360) % 360);
     const frac = tgt.kind === 'mech' ? (Object.values(tgt.armor).reduce((s, v) => s + v, 0) / Math.max(1, Object.values(tgt.maxArmor).reduce((s, v) => s + v, 0))) : (tgt.hp / Math.max(1, tgt.maxHp));
     const pct = Math.round(clamp(frac, 0, 1) * 100);
-    const covered = player && !canSee(player, tgt);
+    const covered = !canSee(player, tgt);
     const offScreen = !onScreen(tgt, 0);
     const st = !tgt.alive ? 'DESTRUIDO' : offScreen ? 'FUERA PANT.' : covered ? 'CUBIERTO' : 'VISIBLE';
     const stC = st === 'VISIBLE' ? '#7dff3a' : st === 'CUBIERTO' ? '#ffd23a' : '#ff8a5a';
-    text(`TGT ${tName} ${tDist}M BRG ${String(tBrg).padStart(3, '0')} ARM ${pct}% ${st}${nextTxt}`, x, y, G.track ? '#ff9a6a' : '#ffd23a');
-    // colorear estado al final pintando encima no es trivial; lo dejamos en texto
+
+    // bloque target
+    box(64, y0 + 5, 92, telH - 10, 'rgba(10,30,18,0.9)');
+    text('BLANCO', 67, y0 + 7, '#6a9a7a');
+    text(tName, 67, y0 + 15, G.track ? '#ff9a6a' : '#ffd23a');
+
+    // distancia
+    box(160, y0 + 5, 44, telH - 10, 'rgba(10,30,18,0.9)');
+    text('DIST', 163, y0 + 7, '#6a9a7a');
+    text(distM + 'M', 163, y0 + 15, '#e8f0d0');
+
+    // rumbo
+    box(208, y0 + 5, 44, telH - 10, 'rgba(10,30,18,0.9)');
+    text('RUMBO', 211, y0 + 7, '#6a9a7a');
+    text(String(brg).padStart(3, '0') + '°', 211, y0 + 15, '#e8f0d0');
+
+    // blindaje gráfico
+    box(256, y0 + 5, 72, telH - 10, 'rgba(10,30,18,0.9)');
+    text('BLINDAJE ' + pct + '%', 259, y0 + 7, '#6a9a7a');
+    bar(259, y0 + 16, 66, 4, pct / 100, pct < 30 ? '#ff5a3a' : '#7dff3a', '#201a10');
+
+    // estado
+    box(332, y0 + 5, 70, telH - 10, 'rgba(10,30,18,0.9)');
+    text('ESTADO', 335, y0 + 7, '#6a9a7a');
+    ctx.fillStyle = stC; ctx.fillRect(335, y0 + 16, 4, 4);
+    text(st, 342, y0 + 15, stC);
+
+    // siguiente
+    const next = (G.nextLock && G.nextLock !== tgt && G.nextLock.alive) ? G.nextLock : null;
+    if (next && W > 500) { text('[Q] SIG ' + (next.name || next.kind || '').slice(0, 6), 406, y0 + 11, '#8aa090'); }
   } else {
+    box(64, y0 + 5, 200, telH - 10, 'rgba(10,30,18,0.9)');
+    text('SIN BLANCO', 67, y0 + 7, '#8a9a7a');
     const next = (G.nextLock && G.nextLock.alive) ? G.nextLock : null;
-    if (next) text(`SIN BLANCO  [Q] FIJAR: ${(next.name||next.kind||'').slice(0,8)} ${Math.round(dist(next,player)/PXM)}M`, x, y, '#8a9a6a');
-    else text('TGT: SIN BLANCO  [Q] FIJAR  [R] SEGUIR', x, y, '#6a7a6a');
+    if (next) text('[Q] FIJAR: ' + (next.name||next.kind||'').slice(0,10) + '  ' + Math.round(dist(next,player)/PXM) + 'M', 67, y0 + 15, '#9ab08a');
+    else text('[Q] FIJAR  [R] SEGUIMIENTO', 67, y0 + 15, '#6a7a6a');
   }
-  if (G.thermal) text('TERMICA', W - 92, y, '#ff6ae0', 1, 'right');
-  text(mode + (OPTS.autoFire ? ' [ESP]' : ''), W - 4, y, OPTS.autoFire ? '#7dff3a' : '#ffd23a', 1, 'right');
+
+  // modo disparo derecha
+  if (G.thermal) text('TERMICA', W - 94, y0 + 8, '#ff6ae0', 1, 'right');
+  box(W - 86, y0 + 5, 80, telH - 10, 'rgba(10,30,18,0.9)');
+  text('MODO FUEGO', W - 83, y0 + 7, '#6a9a7a');
+  text(mode + (OPTS.autoFire ? ' [ESP]' : ''), W - 83, y0 + 15, OPTS.autoFire ? '#7dff3a' : '#ffd23a');
 }
 
 function drawHitIndicator() {
