@@ -436,40 +436,51 @@ function drawMechSchematic(x, y, w, h, ent, label, opts = {}) {
   if (ent.kind !== 'mech') {
     const f = clamp((ent.hp || 0) / Math.max(1, ent.maxHp || 1), 0, 1);
     const name = ((VEH[ent.kind] && VEH[ent.kind].name) || ent.kind || '').slice(0, 8);
-    text(name, x + w / 2, y + 13, '#8ac8ff', 1, 'center');
-    // silueta simple vehículo
-    ctx.fillStyle = secCol(f); ctx.fillRect(x + 12, y + 20, w - 24, 10);
-    ctx.fillStyle = shade(secCol(f), -0.25); ctx.fillRect(x + 16, y + 16, w - 32, 6);
-    bar(x + 4, y + 34, w - 8, 4, f, secCol(f), '#201010');
-    text(Math.round(f * 100) + '%', x + w / 2, y + 40, secCol(f), 1, 'center');
+    text(name, x + w / 2, y + 11, '#8ac8ff', 1, 'center');
+    const cx = x + Math.floor(w / 2), ty = y + 18;
+    ctx.fillStyle = secCol(f);
+    if (ent.kind === 'tank') {
+      ctx.fillRect(cx - 10, ty + 8, 20, 4); ctx.fillRect(cx - 9, ty + 2, 18, 8); ctx.fillRect(cx - 5, ty - 1, 10, 5); ctx.fillRect(cx + 2, ty, 10, 2);
+    } else if (ent.kind === 'heli') {
+      ctx.fillRect(cx - 14, ty - 1, 28, 2); ctx.fillRect(cx - 4, ty + 2, 8, 8); ctx.fillRect(cx - 2, ty + 10, 4, 4); ctx.fillRect(cx + 4, ty + 4, 8, 2);
+    } else if (ent.kind === 'plane') {
+      ctx.fillRect(cx - 1, ty - 1, 3, 16); ctx.fillRect(cx - 12, ty + 5, 24, 3); ctx.fillRect(cx - 5, ty + 12, 10, 2);
+    } else {
+      ctx.fillRect(cx - 8, ty + 2, 16, 10); ctx.fillRect(cx - 6, ty - 1, 12, 5);
+    }
+    bar(x + 4, y + h - 8, w - 8, 3, f, secCol(f), '#201010');
+    text(Math.round(f * 100) + '%', x + w / 2, y + h - 14, secCol(f), 1, 'center');
     return;
   }
   const a = ent.armor, m = ent.maxArmor, f = s => clamp((a[s] || 0) / Math.max(1, m[s] || 1), 0, 1);
   const hit = opts.hitPart && opts.hitT > 0 ? opts.hitPart : null;
-  const cx = x + Math.floor(w / 2), top = y + 10;
-  const part = (s, bx, by, bw, bh) => {
+  const cx = x + Math.floor(w / 2), top = y + 11;
+  const R = (s, bx, by, bw, bh) => {
     ctx.fillStyle = secCol(f(s));
     ctx.fillRect(cx + bx, top + by, bw, bh);
-    ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.strokeRect(cx + bx + 0.5, top + by + 0.5, bw - 1, bh - 1);
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.strokeRect(cx + bx + 0.5, top + by + 0.5, bw - 1, bh - 1);
     if (hit === s && ((G.t * 10 | 0) % 2)) { ctx.strokeStyle = '#ff6a3a'; ctx.strokeRect(cx + bx - 0.5, top + by - 0.5, bw + 1, bh + 1); }
     if (f(s) <= 0) { ctx.fillStyle = '#ff3a3a'; ctx.fillRect(cx + bx + Math.floor(bw / 2) - 1, top + by + Math.floor(bh / 2) - 1, 2, 2); }
   };
-  // cabeza
-  part('CT', -3, -1, 6, 4); // cúpula/cabeza visual
-  // torso
-  part('LT', -9, 3, 5, 10);
-  part('CT', -4, 2, 8, 12);
-  part('RT', 4, 3, 5, 10);
-  // brazos
-  part('LA', -15, 4, 5, 12);
-  part('RA', 10, 4, 5, 12);
-  // piernas
-  part('LEGS', -8, 15, 6, 10);
-  part('LEGS', 2, 15, 6, 10);
-  // pies
+  // silueta mech más "realista" (cabeza/sensores, hombros, torso, brazos, caderas, piernas, pies)
+  R('CT', -2, -2, 4, 3);      // cabeza/sensor
+  R('RT', 3, 1, 4, 3);        // hombro der
+  R('LT', -7, 1, 4, 3);       // hombro izq
+  R('CT', -4, 1, 8, 9);       // torso central
+  R('LT', -8, 4, 4, 6);       // torso izq
+  R('RT', 4, 4, 4, 6);        // torso der
+  R('RA', 8, 4, 4, 10);       // brazo der
+  R('LA', -12, 4, 4, 10);     // brazo izq
+  R('RA', 9, 14, 3, 3);       // mano/arma der
+  R('LA', -12, 14, 3, 3);     // mano/arma izq
+  R('CT', -5, 10, 10, 3);     // cadera
+  R('LEGS', -7, 13, 5, 6);    // muslo izq
+  R('LEGS', 2, 13, 5, 6);     // muslo der
+  R('LEGS', -8, 19, 5, 5);    // pierna izq
+  R('LEGS', 3, 19, 5, 5);     // pierna der
   ctx.fillStyle = secCol(f('LEGS'));
-  ctx.fillRect(cx - 10, top + 25, 8, 3);
-  ctx.fillRect(cx + 2, top + 25, 8, 3);
+  ctx.fillRect(cx - 10, top + 24, 7, 2); // pie izq
+  ctx.fillRect(cx + 3, top + 24, 7, 2);  // pie der
 
   const armPct = Math.round(Object.values(a).reduce((s, v) => s + v, 0) / Math.max(1, Object.values(m).reduce((s, v) => s + v, 0)) * 100);
   bar(x + 4, y + h - 8, w - 8, 3, armPct / 100, armPct < 30 ? '#ff5a3a' : '#7dff3a', '#201010');
@@ -583,29 +594,34 @@ function drawBottomPanel() {
   }
   const ox = mapX - vx0 * k, oy = mapTop - vy0 * k;
   ctx.save(); ctx.beginPath(); ctx.rect(x + 1, y + 10, mapW - 2, panelH - 12); ctx.clip();
-  ctx.globalAlpha = 0.9; ctx.imageSmoothingEnabled = false; ctx.drawImage(world.mini, ox, oy, world.w * k, world.h * k); ctx.globalAlpha = 1;
+  // fondo radar (predomina)
+  ctx.fillStyle = '#041208'; ctx.fillRect(mapX, mapTop, mmW, mmH);
+  // mapa tenue solapado (mismo tamaño)
+  ctx.globalAlpha = 0.28; ctx.imageSmoothingEnabled = false; ctx.drawImage(world.mini, ox, oy, world.w * k, world.h * k); ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(30,90,40,0.18)'; ctx.fillRect(mapX, mapTop, mmW, mmH);
   const dot = (wx, wy, c, s = 2) => { const px = Math.round(ox + wx / TS * k - s / 2), py = Math.round(oy + wy / TS * k - s / 2); if (px < x + 1 || px > x + mapW - 2 || py < y + 10 || py > y + panelH - 3) return; ctx.fillStyle = c; ctx.fillRect(px, py, s, s); };
   for (const q of world.points) dot(q.x, q.y, capColor(q), 3);
   if (world.extract) dot(world.extract.x, world.extract.y, (G.t * 3 | 0) % 2 ? '#6dff4a' : '#2a7d14', 3);
   for (const e of ents) { if (!e.alive || e === p) continue; if (e.team === 'A') dot(e.x, e.y, e.kind === 'truck' ? '#c8e8ff' : '#5aa0ff'); else if (shouldDraw(e)) dot(e.x, e.y, '#ff3a3a'); }
-  // radar superpuesto al mapa (cubre todo el mapa)
+  // radar superpuesto al mapa (mismo tamaño, predomina)
+
   const pcx = ox + p.x / TS * k, pcy = oy + p.y / TS * k;
   const rr = (RADAR_R / TS) * k;
   const fullR = Math.max(world.w, world.h) * k;
-  ctx.strokeStyle = 'rgba(80,255,120,0.18)'; ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(80,255,120,0.22)'; ctx.lineWidth = 1;
   // rejilla radar sobre todo el mapa
-  for (let gx = mapX; gx < mapX + mmW; gx += 16) { ctx.beginPath(); ctx.moveTo(gx, mapTop); ctx.lineTo(gx, mapTop + mmH); ctx.stroke(); }
-  for (let gy = mapTop; gy < mapTop + mmH; gy += 16) { ctx.beginPath(); ctx.moveTo(mapX, gy); ctx.lineTo(mapX + mmW, gy); ctx.stroke(); }
+  for (let gx = mapX; gx < mapX + mmW; gx += 14) { ctx.beginPath(); ctx.moveTo(gx, mapTop); ctx.lineTo(gx, mapTop + mmH); ctx.stroke(); }
+  for (let gy = mapTop; gy < mapTop + mmH; gy += 14) { ctx.beginPath(); ctx.moveTo(mapX, gy); ctx.lineTo(mapX + mmW, gy); ctx.stroke(); }
   // anillos de alcance + anillo exterior que cubre el mapa
-  ctx.strokeStyle = 'rgba(80,255,120,0.28)';
+  ctx.strokeStyle = 'rgba(80,255,120,0.34)';
   ctx.beginPath(); ctx.arc(pcx, pcy, rr * 0.5, 0, 6.283); ctx.stroke();
   ctx.beginPath(); ctx.arc(pcx, pcy, rr, 0, 6.283); ctx.stroke();
-  ctx.strokeStyle = 'rgba(80,255,120,0.16)';
+  ctx.strokeStyle = 'rgba(80,255,120,0.20)';
   ctx.beginPath(); ctx.arc(pcx, pcy, fullR, 0, 6.283); ctx.stroke();
   // barrido que cubre todo el mapa
   const sw = G.t * 2.4;
-  ctx.strokeStyle = 'rgba(125,255,58,0.45)'; ctx.beginPath(); ctx.moveTo(pcx, pcy); ctx.lineTo(pcx + Math.cos(sw) * fullR, pcy + Math.sin(sw) * fullR); ctx.stroke();
-  ctx.fillStyle = 'rgba(125,255,58,0.06)'; ctx.beginPath(); ctx.moveTo(pcx, pcy); ctx.arc(pcx, pcy, fullR, sw - 0.35, sw); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(125,255,58,0.55)'; ctx.beginPath(); ctx.moveTo(pcx, pcy); ctx.lineTo(pcx + Math.cos(sw) * fullR, pcy + Math.sin(sw) * fullR); ctx.stroke();
+  ctx.fillStyle = 'rgba(125,255,58,0.10)'; ctx.beginPath(); ctx.moveTo(pcx, pcy); ctx.arc(pcx, pcy, fullR, sw - 0.35, sw); ctx.closePath(); ctx.fill();
   // rumbo al objetivo activo
   const objPt = (G.objId === 'escolta' ? (G.trucks.find(t => t.alive && !t.done) || world.extract) : world.points[0]) || world.extract;
   if (objPt) {
@@ -622,30 +638,41 @@ function drawBottomPanel() {
 
 function drawTelemetry() {
   const p = player; if (!p || !p.alive) return;
-  const telH = 32; G.telH = telH;
+  const telH = 36; G.telH = telH;
   const y0 = H - telH;
-  // cabina de piloto mech: bisel metálico + pantalla MFD
-  ctx.fillStyle = '#1a1f1a'; ctx.fillRect(0, y0, W, telH);
-  ctx.fillStyle = '#3a4a3a'; ctx.fillRect(0, y0, W, 2); ctx.fillRect(0, y0 + telH - 2, W, 2);
-  ctx.fillStyle = '#111a12'; ctx.fillRect(4, y0 + 3, W - 8, telH - 6);
-  // tornillos y remaches
-  ctx.fillStyle = '#8a9a84';
-  [[6, y0 + 4], [W - 7, y0 + 4], [6, y0 + telH - 5], [W - 7, y0 + telH - 5], [W / 2 | 0, y0 + 4], [W / 2 | 0, y0 + telH - 5]].forEach(([rx, ry]) => { ctx.fillRect(rx, ry, 2, 1); ctx.fillRect(rx, ry + 1, 1, 1); });
-  // líneas de panel / rejilla CRT
-  ctx.strokeStyle = 'rgba(90,160,100,0.18)'; for (let gx = 10; gx < W - 10; gx += 18) { ctx.beginPath(); ctx.moveTo(gx, y0 + 4); ctx.lineTo(gx, y0 + telH - 4); ctx.stroke(); }
-  ctx.strokeStyle = '#4f7a58'; ctx.strokeRect(8, y0 + 4, W - 16, telH - 8);
-  // etiqueta cabina
-  ctx.fillStyle = '#233a28'; ctx.fillRect(10, y0 + 1, 78, 6);
-  text('CABINA MECH // MFD', 12, y0 + 2, '#9fd8a8');
+  // cabina de piloto mech: marco metálico + consola
+  ctx.fillStyle = '#2b2f28'; ctx.fillRect(0, y0, W, telH); // marco
+  ctx.fillStyle = '#596356'; ctx.fillRect(0, y0, W, 2); ctx.fillRect(0, y0 + telH - 2, W, 2);
+  ctx.fillStyle = '#3a4236'; ctx.fillRect(0, y0, 8, telH); ctx.fillRect(W - 8, y0, 8, telH); // consolas laterales
+  ctx.fillStyle = '#0f1811'; ctx.fillRect(10, y0 + 4, W - 20, telH - 8); // pantalla empotrada
+  // bisel interior
+  ctx.strokeStyle = '#6b8a66'; ctx.strokeRect(10, y0 + 4, W - 20, telH - 8);
+  ctx.strokeStyle = '#223226'; ctx.strokeRect(12, y0 + 6, W - 24, telH - 12);
+  // tornillos/remaches
+  ctx.fillStyle = '#a8b89a';
+  [[3, y0 + 3], [W - 5, y0 + 3], [3, y0 + telH - 5], [W - 5, y0 + telH - 5], [10, y0 + 2], [W - 12, y0 + 2], [10, y0 + telH - 3], [W - 12, y0 + telH - 3]].forEach(([rx, ry]) => ctx.fillRect(rx, ry, 2, 2));
+  ctx.fillStyle = '#6e7a64'; [[4, y0 + 4], [W - 4, y0 + 4], [4, y0 + telH - 4], [W - 4, y0 + telH - 4]].forEach(([rx, ry]) => ctx.fillRect(rx, ry, 1, 1));
+  // rejilla CRT
+  ctx.strokeStyle = 'rgba(90,160,100,0.12)'; for (let gx = 14; gx < W - 14; gx += 16) { ctx.beginPath(); ctx.moveTo(gx, y0 + 6); ctx.lineTo(gx, y0 + telH - 6); ctx.stroke(); }
+  // placa de cabina
+  ctx.fillStyle = '#36483a'; ctx.fillRect(14, y0 + 1, 96, 7);
+  ctx.strokeStyle = '#7ea07a'; ctx.strokeRect(14, y0 + 1, 96, 7);
+  text('CABINA MECH // MFD-1', 16, y0 + 2, '#b8f0c0');
+  // luces de estado cabina
+  const ok = (G.t * 2 | 0) % 2;
+  ctx.fillStyle = ok ? '#7dff3a' : '#2a5a1a'; ctx.fillRect(W - 40, y0 + 2, 4, 4);
+  ctx.fillStyle = '#ffd23a'; ctx.fillRect(W - 34, y0 + 2, 4, 4);
+  ctx.fillStyle = '#ff5a3a'; ctx.fillRect(W - 28, y0 + 2, 4, 4);
 
   const tgt = (G.track && G.lock) || G.hover;
   const mode = G.track ? 'TRK' : (OPTS.autoFire ? 'AUTO' : 'MANUAL');
 
-  const panel = (x, w, label) => { box(x, y0 + 7, w, telH - 11, 'rgba(8,24,14,0.92)'); text(label, x + 3, y0 + 8, '#7fa88a'); };
+  const panel = (x, w, label) => { box(x, y0 + 9, w, telH - 14, 'rgba(8,24,14,0.92)'); text(label, x + 3, y0 + 10, '#7fa88a'); };
 
   // bloque sistema
-  panel(10, 52, 'SISTEMA');
-  text('ONLINE', 13, y0 + 18, (G.t * 2 | 0) % 2 ? '#7dff3a' : '#4a8a3a');
+  panel(14, 58, 'SISTEMA');
+  ctx.fillStyle = (G.t * 2 | 0) % 2 ? '#7dff3a' : '#2a5a1a'; ctx.fillRect(17, y0 + 20, 4, 4);
+  text('ONLINE', 24, y0 + 20, '#9fd8a8');
 
   if (tgt) {
     const tName = (tgt.name || tgt.kind || 'BLANCO').slice(0, 10);
@@ -658,39 +685,37 @@ function drawTelemetry() {
     const st = !tgt.alive ? 'DESTRUIDO' : offScreen ? 'FUERA PANT.' : covered ? 'CUBIERTO' : 'VISIBLE';
     const stC = st === 'VISIBLE' ? '#7dff3a' : st === 'CUBIERTO' ? '#ffd23a' : '#ff8a5a';
 
-    panel(66, 90, 'BLANCO');
-    text(tName, 69, y0 + 18, G.track ? '#ff9a6a' : '#ffd23a');
+    panel(76, 88, 'BLANCO');
+    text(tName, 79, y0 + 20, G.track ? '#ff9a6a' : '#ffd23a');
 
-    panel(160, 46, 'DIST');
-    text(distM + 'M', 163, y0 + 18, '#e8f0d0');
+    panel(168, 44, 'DIST');
+    text(distM + 'M', 171, y0 + 20, '#e8f0d0');
 
-    panel(210, 46, 'RUMBO');
-    text(String(brg).padStart(3, '0') + '°', 213, y0 + 18, '#e8f0d0');
+    panel(216, 46, 'RUMBO');
+    text(String(brg).padStart(3, '0') + '°', 219, y0 + 20, '#e8f0d0');
 
-    // blindaje gráfico objetivo
-    panel(260, 84, 'BLINDAJE OBJ');
-    bar(263, y0 + 18, 54, 5, pct / 100, pct < 30 ? '#ff5a3a' : '#7dff3a', '#201a10');
-    text(pct + '%', 341, y0 + 18, '#e8f0d0', 1, 'right');
+    panel(266, 84, 'BLINDAJE OBJ');
+    bar(269, y0 + 20, 52, 5, pct / 100, pct < 30 ? '#ff5a3a' : '#7dff3a', '#201a10');
+    text(pct + '%', 347, y0 + 20, '#e8f0d0', 1, 'right');
 
-    // estado
-    panel(348, 72, 'ESTADO OBJ');
-    ctx.fillStyle = stC; ctx.fillRect(351, y0 + 19, 5, 5);
-    text(st, 359, y0 + 18, stC);
+    panel(354, 70, 'ESTADO OBJ');
+    ctx.fillStyle = stC; ctx.fillRect(357, y0 + 21, 5, 5);
+    text(st, 365, y0 + 20, stC);
   } else {
-    panel(66, 220, 'BLANCO');
+    panel(76, 220, 'BLANCO');
     const next = (G.nextLock && G.nextLock.alive) ? G.nextLock : null;
-    if (next) text('[Q] FIJAR: ' + (next.name||next.kind||'').slice(0,12) + '  ' + Math.round(dist(next,player)/PXM) + 'M', 69, y0 + 18, '#9ab08a');
-    else text('SIN BLANCO  [Q] FIJAR  [R] SEGUIR', 69, y0 + 18, '#7a8a72');
+    if (next) text('[Q] FIJAR: ' + (next.name||next.kind||'').slice(0,12) + '  ' + Math.round(dist(next,player)/PXM) + 'M', 79, y0 + 20, '#9ab08a');
+    else text('SIN BLANCO  [Q] FIJAR  [R] SEGUIR', 79, y0 + 20, '#7a8a72');
   }
 
   // scanline CRT de cabina
-  const scanY = y0 + 4 + ((G.t * 22) % (telH - 8));
-  ctx.fillStyle = 'rgba(120,255,140,0.07)'; ctx.fillRect(10, scanY, W - 20, 1);
+  const scanY = y0 + 6 + ((G.t * 22) % (telH - 12));
+  ctx.fillStyle = 'rgba(120,255,140,0.07)'; ctx.fillRect(14, scanY, W - 28, 1);
 
   // modo disparo derecha
-  panel(W - 88, 78, 'MODO FUEGO');
-  text(mode + (OPTS.autoFire ? ' [ESP]' : ''), W - 85, y0 + 18, OPTS.autoFire ? '#7dff3a' : '#ffd23a');
-  if (G.thermal) text('TERM', W - 92, y0 + 18, '#ff6ae0', 1, 'right');
+  panel(W - 92, 78, 'MODO FUEGO');
+  text(mode + (OPTS.autoFire ? ' [ESP]' : ''), W - 89, y0 + 20, OPTS.autoFire ? '#7dff3a' : '#ffd23a');
+  if (G.thermal) text('TERM', W - 96, y0 + 20, '#ff6ae0', 1, 'right');
 }
 
 function drawHitIndicator() {
