@@ -46,7 +46,7 @@ function render() {
 let last = performance.now();
 function frame(now) {
   const dt = clamp((now - last) / 1000, 0, 0.05); last = now;   // el primer fotograma puede llegar con marca anterior
-  try { update(dt); render(); post(); }
+  try { layoutVP(); update(dt); render(); post(); }
   catch (err) { console.error(err); }
   pressed = {}; mouse.wheel = 0; mouse.moved = 0;
   requestAnimationFrame(frame);

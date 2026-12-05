@@ -173,11 +173,13 @@ function drawWorldView(map) {
   const cx = map ? G.cam.x : Math.round(G.cam.x + sx + G.kx), cy = map ? G.cam.y : Math.round(G.cam.y + sy + G.ky);
   const th = G.thermal;
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  ctx.save(); ctx.translate(-cx, -cy);
-  const x0 = Math.max(0, cx), y0 = Math.max(0, cy), x1 = Math.min(world.canvas.width, cx + W), y1 = Math.min(world.canvas.height, cy + H);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(VPX, VPY, VPW, VPH); ctx.clip();
+  ctx.translate(VPX - cx, VPY - cy);
+  const x0 = Math.max(0, cx), y0 = Math.max(0, cy), x1 = Math.min(world.canvas.width, cx + VPW), y1 = Math.min(world.canvas.height, cy + VPH);
   if (x1 > x0 && y1 > y0) { ctx.drawImage(world.canvas, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0); ctx.drawImage(world.decal, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0); }
   // agua viva
-  const tx0 = Math.floor(cx / TS), tx1 = Math.floor((cx + W) / TS), ty0 = Math.floor(cy / TS), ty1 = Math.floor((cy + H) / TS);
+  const tx0 = Math.floor(cx / TS), tx1 = Math.floor((cx + VPW) / TS), ty0 = Math.floor(cy / TS), ty1 = Math.floor((cy + VPH) / TS);
   ctx.fillStyle = world.pal.water[2];
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     if (tget(tx, ty) !== T_WA) continue; const X = tx * TS, Y = ty * TS;
@@ -233,11 +235,11 @@ function drawWorldView(map) {
   if (th) drawThermal(cx, cy, vis);
   else if (dark > 0) {
     lctx.globalCompositeOperation = 'source-over'; lctx.globalAlpha = 1; lctx.clearRect(0, 0, W, H);
-    lctx.fillStyle = G.timeI === 1 ? `rgba(40,12,0,${dark})` : `rgba(2,4,14,${dark})`; lctx.fillRect(0, 0, W, H);
+    lctx.fillStyle = G.timeI === 1 ? `rgba(40,12,0,${dark})` : `rgba(2,4,14,${dark})`; lctx.fillRect(VPX, VPY, VPW, VPH);
     lctx.globalCompositeOperation = 'destination-out';
     for (const l of LIT) { lctx.globalAlpha = Math.min(1, l.i); lctx.drawImage(LS, l.x - cx - l.r, l.y - cy - l.r, l.r * 2, l.r * 2); }
     lctx.globalAlpha = 1; ctx.drawImage(lightC, 0, 0);
-    if (G.timeI === 1) { ctx.fillStyle = 'rgba(255,110,30,0.08)'; ctx.fillRect(0, 0, W, H); }
+    if (G.timeI === 1) { ctx.fillStyle = 'rgba(255,110,30,0.08)'; ctx.fillRect(VPX, VPY, VPW, VPH); }
   }
   ctx.globalCompositeOperation = 'lighter';
   if (!th) for (const l of LIT) { if (!l.c) continue; ctx.globalAlpha = Math.min(1, l.ci || 0.2) * (dark > 0 ? 1 : 0.5); ctx.drawImage(GL[l.c], l.x - cx - l.r, l.y - cy - l.r, l.r * 2, l.r * 2); }
@@ -258,7 +260,7 @@ function drawWorldView(map) {
   drawAmbient(cx, cy);
   for (const p of popups) { ctx.globalAlpha = clamp(p.life * 2, 0, 1); text(p.txt, p.x - cx, p.y - cy, p.c, 1, 'center'); }
   ctx.globalAlpha = 1;
-  if (G.hurt > 0) { ctx.fillStyle = `rgba(255,0,0,${G.hurt})`; ctx.fillRect(0, 0, W, H); }
+  if (G.hurt > 0) { ctx.fillStyle = `rgba(255,0,0,${G.hurt})`; ctx.fillRect(VPX, VPY, VPW, VPH); }
   if (player && player.alive && (player.kind === 'mech' ? player.armor.CT / player.maxArmor.CT : player.hp / player.maxHp) < 0.3) { const a = 0.12 + Math.sin(G.t * 6) * 0.08; ctx.fillStyle = `rgba(200,0,0,${a})`; ctx.fillRect(0, 0, W, 4); ctx.fillRect(0, H - 4, W, 4); ctx.fillRect(0, 0, 4, H); ctx.fillRect(W - 4, 0, 4, H); }
   return { cx, cy };
 }
@@ -318,7 +320,7 @@ function secCol(f) { return f <= 0 ? '#2a2a2a' : f > 0.6 ? '#3aff6a' : f > 0.3 ?
 function drawMsg() {
   if (G.msgT <= 0) return;
   ctx.globalAlpha = clamp(G.msgT * 2, 0, 1);
-  text(G.msg, W / 2, H * 0.24, G.msgC, 2, 'center'); if (G.msgSub) text(G.msgSub, W / 2, H * 0.24 + 14, '#e8f0d0', 1, 'center');
+  text(G.msg, VPX + VPW / 2, VPH * 0.24, G.msgC, 2, 'center'); if (G.msgSub) text(G.msgSub, VPX + VPW / 2, VPH * 0.24 + 14, '#e8f0d0', 1, 'center');
   ctx.globalAlpha = 1;
 }
 function drawMissionBar() {
@@ -393,15 +395,15 @@ function drawWeapons(x, y) {
 }
 function drawReticle() {
   const p = player; if (!p || !p.alive) return;
-  const ax = G.aimX - G.cam.x, ay = G.aimY - G.cam.y;
+  const ax = VPX + (G.aimX - G.cam.x), ay = VPY + (G.aimY - G.cam.y);
   const col = { READY: '#7dff3a', FREE: '#7fe6ff', TURNING: '#ffb030', ARC: '#ff3a3a', OFF: '#ff3a3a', COVER: '#ffb030' }[G.fireState] || '#7dff3a';
   // línea de apuntado del torso
-  const sx = p.x - G.cam.x, sy = p.y - G.cam.y, L = Math.min(Math.hypot(ax - sx, ay - sy), p.maxRange || 160);
+  const sx = VPX + (p.x - G.cam.x), sy = VPY + (p.y - G.cam.y), L = Math.min(Math.hypot(ax - sx, ay - sy), p.maxRange || 160);
   ctx.strokeStyle = col; ctx.globalAlpha = 0.4; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(sx + Math.cos(p.ta) * p.r * 1.3, sy + Math.sin(p.ta) * p.r * 1.3); ctx.lineTo(sx + Math.cos(p.ta) * L, sy + Math.sin(p.ta) * L); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
   if (p.air && p.kind === 'mech') { const vx = p.vx, vy = p.vy, t = (p.vz + Math.sqrt(Math.max(0, p.vz * p.vz + 2 * GRAV * (p.z - 0)))) / GRAV; const lx = sx + vx * t, ly = sy + vy * t; ctx.strokeStyle = '#7fe6ff'; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(lx, ly); ctx.stroke(); ctx.setLineDash([]); ctx.strokeRect(Math.round(lx) - 3.5, Math.round(ly) - 3.5, 7, 7); }
   const tgt = (G.track && G.lock) || G.hover;
   if (tgt && tgt.alive) {
-    const tx = Math.round(tgt.x - G.cam.x), ty = Math.round(tgt.y - G.cam.y), r = Math.round(tgt.r * 1.5), c2 = G.track ? '#ff3a3a' : '#ffd23a';
+    const tx = Math.round(VPX + (tgt.x - G.cam.x)), ty = Math.round(VPY + (tgt.y - G.cam.y)), r = Math.round(tgt.r * 1.5), c2 = G.track ? '#ff3a3a' : '#ffd23a';
     ctx.fillStyle = c2; for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.fillRect(tx + dx * r - (dx > 0 ? 3 : 0), ty + dy * r, 4, 1); ctx.fillRect(tx + dx * r, ty + dy * r - (dy > 0 ? 3 : 0), 1, 4); }
     const d = Math.round(Math.hypot(tgt.x - p.x, tgt.y - p.y) / PXM);
     text(tgt.name, tx, ty - r - 9, c2, 1, 'center'); text(d + 'M', tx, ty + r + 3, c2, 1, 'center');
@@ -417,17 +419,14 @@ function drawReticle() {
   if (lab) text(lab, mx, my + 9, col, 1, 'center');
 }
 function edgeMarker(x, y, label, col) {
-  const sx = x - G.cam.x, sy = y - G.cam.y; if (sx > 0 && sx < W && sy > 0 && sy < H) return;
-  let ax = clamp(sx, 16, W - 16), ay = clamp(sy, 34, H - 44);
-  // no tapar el esquema de daños (arriba izq.), el radar y el panel (arriba der.) ni las armas (abajo izq.)
-  if (ax < 80 && ay < 118) { if (sy < 118 && sx >= 80) ax = 80; else ay = 118; }
-  if (ax > W - 150 && ay < 150) { if (sx <= W - 150) ax = W - 150; else ay = 150; }
-  if (ax < 150 && ay > H - 50) ax = 150;
+  const sx = VPX + (x - G.cam.x), sy = VPY + (y - G.cam.y);
+  if (sx > VPX && sx < VPX + VPW && sy > VPY && sy < VPY + VPH) return;
+  let ax = clamp(sx, VPX + 14, VPX + VPW - 14), ay = clamp(sy, VPY + 18, VPY + VPH - 18);
   const a = Math.atan2(sy - ay, sx - ax);
   ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(ax + Math.cos(a) * 6, ay + Math.sin(a) * 6); ctx.lineTo(ax + Math.cos(a + 2.4) * 4, ay + Math.sin(a + 2.4) * 4); ctx.lineTo(ax + Math.cos(a - 2.4) * 4, ay + Math.sin(a - 2.4) * 4); ctx.fill();
   const d = player ? Math.round(Math.hypot(x - player.x, y - player.y) / PXM) : 0;
   const lb = label + (d ? ' ' + d + 'M' : ''), hw = textW(lb) / 2 + 2;
-  text(lb, clamp(ax, hw, W - hw), ay + 6, col, 1, 'center');
+  text(lb, clamp(ax, VPX + hw, VPX + VPW - hw), ay + 6, col, 1, 'center');
 }
 function mfdBox(x, y, w, h, title, tint = '#7dff6a') {
   // marco tipo MFD A-10/Apache
@@ -538,7 +537,7 @@ function drawTeamCompact(x, y, w, h) {
   rows.forEach((r, i) => {
     const yy = y + 12 + i * 8, nm = r.u ? r.u.name : r.name;
     if (r.u && r.u.isPlayer) { text(nm + ' (YOU)', x + 4, yy, '#7dff3a'); return; }
-    if (!r.u) { const rs = G.respawns.find(q => q.team === 'A' && (q.spec.name === nm)); text(nm, x + 4, yy, '#6a5a5a'); text(rs ? 'RTB ' + Math.ceil(rs.t - G.missionT) + 'S' : 'KIA', x + w - 4, yy, '#ff5a3a', 1, 'right'); return; }
+    if (!r.u) { const rs = (G.respawns||[]).find(q => q.team === 'A' && (q.spec.name === nm)); text(nm, x + 4, yy, '#6a5a5a'); text(rs ? 'RTB ' + Math.ceil(rs.t - (G.missionT||0)) + 'S' : 'KIA', x + w - 4, yy, '#ff5a3a', 1, 'right'); return; }
     text(nm, x + 4, yy, '#a8c8a8'); bar(x + 52, yy + 1, 22, 3, hpFrac(r.u), '#7dff3a', '#200'); text(((r.u.ai && r.u.ai.status) || '').slice(0, 6).toUpperCase(), x + w - 4, yy, '#8ac8ff', 1, 'right');
   });
 }
@@ -572,41 +571,37 @@ function drawWeaponsCompact(x, y, w, h) {
   });
 }
 
-function drawBottomPanel() {
-  const p = player; if (!p || !p.alive) return;
-  const panelH = 58;
-  const telH = G.telH || 28;
-  const y = H - panelH - telH; // above telemetry panel
-  // consola inferior estilo A-10/Apache (bisel, no tapa pantalla: solo franja inferior)
-  ctx.fillStyle = '#1f2620'; ctx.fillRect(0, y, W, panelH);
-  ctx.fillStyle = '#586656'; ctx.fillRect(0, y, W, 1);
-  ctx.fillStyle = '#121813'; ctx.fillRect(0, y + 1, W, 1);
-  ctx.fillStyle = '#2f3a30'; ctx.fillRect(0, y + panelH - 2, W, 2);
-  // tornillos de consola
-  ctx.fillStyle = '#98a890';
-  for (let sx = 10; sx < W; sx += 120) { ctx.fillRect(sx, y + 2, 2, 2); ctx.fillRect(sx, y + panelH - 3, 2, 2); }
+function drawTargetTelemetry(x, y, w, h, tgt) {
+  mfdBox(x, y, w, h, 'TGT DATA', '#9fd8a8');
+  const p = player; if (!p) return;
+  if (!tgt) {
+    text('NO TARGET', x + 4, y + 14, '#8ea88a');
+    text('[Q] LOCK   [R] TRK', x + 4, y + 24, '#7a9a7a');
+    text('[TAB] CICLAR', x + 4, y + 34, '#6f8a6a');
+    return;
+  }
+  const tName = (tgt.name || tgt.kind || 'TGT').slice(0, 10).toUpperCase();
+  const distM = Math.round(Math.hypot(tgt.x - p.x, tgt.y - p.y) / PXM);
+  const brg = ((Math.round((Math.atan2(tgt.y - p.y, tgt.x - p.x) * 180 / Math.PI) % 360) + 360) % 360);
+  const frac = tgt.kind === 'mech' ? (Object.values(tgt.armor).reduce((s, v) => s + v, 0) / Math.max(1, Object.values(tgt.maxArmor).reduce((s, v) => s + v, 0))) : (tgt.hp / Math.max(1, tgt.maxHp));
+  const pct = Math.round(clamp(frac, 0, 1) * 100);
+  const covered = !canSee(player, tgt);
+  const offScreen = !onScreen(tgt, 0);
+  const st = !tgt.alive ? 'KILL' : offScreen ? 'OFFSCRN' : covered ? 'COVERED' : 'TRACK';
+  const stC = st === 'TRACK' ? '#7dff6a' : st === 'COVERED' ? '#ffd23a' : '#ff8a5a';
+  text(tName, x + 4, y + 12, G.track ? '#ffb08a' : '#ffd86a');
+  text('RNG ' + distM + 'M', x + 4, y + 20, '#d8f0d8');
+  text('BRG ' + String(brg).padStart(3, '0') + '\u00B0', x + 4, y + 28, '#d8f0d8');
+  text('ARM', x + 4, y + 36, '#76a07a'); bar(x + 22, y + 37, Math.max(18, w - 50), 4, pct / 100, pct < 30 ? '#ff5a3a' : '#7dff3a', '#201a10'); text(pct + '%', x + w - 4, y + 36, '#d8f0d8', 1, 'right');
+  ctx.fillStyle = stC; ctx.fillRect(x + 4, y + 45, 4, 4);
+  text(st, x + 11, y + 44, stC);
+}
 
-  const gap = 2;
-  const armorW = 56;
-  const targetW = 56;
-  const statusW = 74;
-  const showMap = OPTS.mini !== false;
-  const mapW = showMap ? 76 : 0;
-  const teamW0 = W - (armorW + targetW + statusW + mapW + gap * (showMap ? 6 : 5)) - 4;
-  const weaponsW = clamp(teamW0 - 88, 96, 140);
-  const teamW = Math.max(52, W - (armorW + targetW + statusW + weaponsW + mapW + gap * (showMap ? 6 : 5)) - 4);
-  let x = 2;
-  drawArmorCompact(x, y + 2, armorW, panelH - 4); x += armorW + gap;
-  const tgt = (G.track && G.lock) || G.hover || null;
-  drawMechSchematic(x, y + 2, targetW, panelH - 4, tgt, 'TGT/DMG', { hitPart: null, hitT: 0 });
-  x += targetW + gap;
-  drawStatusCompact(x, y + 2, statusW, panelH - 4); x += statusW + gap;
-  drawWeaponsCompact(x, y + 2, weaponsW, panelH - 4); x += weaponsW + gap;
-  // MFD mapa/radar (B lo oculta/muestra) - mismo tamaño, solapados, predomina radar
-  if (showMap) {
+function drawMapMFD(x, y, w, h) {
+  const p = player; if (!p || !world || !world.mini) { mfdBox(x,y,w,h,'TAD/RDR','#9fd8a8'); return; }
   const mz = G.mapZoom || 1;
-  mfdBox(x, y + 2, mapW, panelH - 4, 'TAD/RDR x' + mz, '#9fd8a8');
-  const mapX = x + 2, mapTop = y + 11, mmW = mapW - 4, mmH = panelH - 15;
+  mfdBox(x, y, w, h, 'TAD/RDR x' + mz, '#9fd8a8');
+  const mapX = x + 2, mapTop = y + 10, mmW = w - 4, mmH = h - 12;
   const baseK = Math.min(mmW / world.w, mmH / world.h);
   const k = baseK * mz;
   const viewW = mmW / k, viewH = mmH / k;
@@ -616,17 +611,14 @@ function drawBottomPanel() {
     vy0 = clamp(p.y / TS - viewH / 2, 0, Math.max(0, world.h - viewH));
   }
   const ox = mapX - vx0 * k, oy = mapTop - vy0 * k;
-  ctx.save(); ctx.beginPath(); ctx.rect(x + 2, y + 10, mapW - 4, panelH - 13); ctx.clip();
-  // fondo radar (predomina)
+  ctx.save(); ctx.beginPath(); ctx.rect(x + 2, y + 9, w - 4, h - 11); ctx.clip();
   ctx.fillStyle = '#041208'; ctx.fillRect(mapX, mapTop, mmW, mmH);
-  // mapa tenue solapado (mismo tamaño)
   ctx.globalAlpha = 0.22; ctx.imageSmoothingEnabled = false; ctx.drawImage(world.mini, ox, oy, world.w * k, world.h * k); ctx.globalAlpha = 1;
   ctx.fillStyle = 'rgba(30,90,40,0.14)'; ctx.fillRect(mapX, mapTop, mmW, mmH);
   const dot = (wx, wy, c, s = 2) => { const px = Math.round(ox + wx / TS * k - s / 2), py = Math.round(oy + wy / TS * k - s / 2); if (px < mapX || px > mapX + mmW - 1 || py < mapTop || py > mapTop + mmH - 1) return; ctx.fillStyle = c; ctx.fillRect(px, py, s, s); };
   for (const q of world.points) dot(q.x, q.y, capColor(q), 3);
   if (world.extract) dot(world.extract.x, world.extract.y, (G.t * 3 | 0) % 2 ? '#6dff4a' : '#2a7d14', 3);
   for (const e of ents) { if (!e.alive || e === p) continue; if (e.team === 'A') dot(e.x, e.y, e.kind === 'truck' ? '#c8e8ff' : '#5aa0ff'); else if (shouldDraw(e)) dot(e.x, e.y, '#ff3a3a'); }
-  // radar superpuesto al mapa (mismo tamaño, predomina)
   const pcx = ox + p.x / TS * k, pcy = oy + p.y / TS * k;
   const rr = (RADAR_R / TS) * k;
   const fullR = Math.max(world.w, world.h) * k;
@@ -649,106 +641,113 @@ function drawBottomPanel() {
   if ((G.t * 4 | 0) % 2) dot(p.x, p.y, '#ffffff', 3);
   ctx.strokeStyle = '#7dff3a'; ctx.beginPath(); ctx.moveTo(pcx, pcy); ctx.lineTo(pcx + Math.cos(p.ta) * 6, pcy + Math.sin(p.ta) * 6); ctx.stroke();
   ctx.restore();
-  x += mapW + gap;
-  }
-  drawTeamCompact(x, y + 2, teamW, panelH - 4);
 }
 
-function drawTelemetry() {
-  const p = player; if (!p || !p.alive) return;
-  const telH = 38; G.telH = telH;
-  const y0 = H - telH;
-  // panel MFD estilo A-10/Apache (franja inferior, no tapa la vista)
-  ctx.fillStyle = '#232a24'; ctx.fillRect(0, y0, W, telH);
-  ctx.fillStyle = '#5a6a5a'; ctx.fillRect(0, y0, W, 1);
-  ctx.fillStyle = '#161c17'; ctx.fillRect(0, y0 + 1, W, 1);
-  ctx.fillStyle = '#3a443a'; ctx.fillRect(0, y0 + telH - 2, W, 2);
-  // pantalla MFD empotrada
-  ctx.fillStyle = '#07130b'; ctx.fillRect(10, y0 + 4, W - 20, telH - 7);
-  ctx.strokeStyle = '#6f8f6a'; ctx.strokeRect(10.5, y0 + 4.5, W - 21, telH - 8);
-  ctx.strokeStyle = '#203525'; ctx.strokeRect(12.5, y0 + 6.5, W - 25, telH - 12);
-  // tornillos
-  ctx.fillStyle = '#aab89a';
-  [[4, y0 + 3], [W - 6, y0 + 3], [4, y0 + telH - 4], [W - 6, y0 + telH - 4]].forEach(([rx, ry]) => ctx.fillRect(rx, ry, 2, 2));
-  // corchetes MFD
-  ctx.strokeStyle = 'rgba(140,220,120,0.5)';
-  [[12, y0 + 6, 1, 1], [W - 13, y0 + 6, -1, 1], [12, y0 + telH - 4, 1, -1], [W - 13, y0 + telH - 4, -1, -1]].forEach(([cx, cy, sx, sy]) => {
-    ctx.beginPath(); ctx.moveTo(cx, cy + sy * 4); ctx.lineTo(cx, cy); ctx.lineTo(cx + sx * 4, cy); ctx.stroke();
-  });
-  // etiqueta de página MFD
-  ctx.fillStyle = '#1f3524'; ctx.fillRect(14, y0 + 1, 92, 7);
-  ctx.strokeStyle = '#7ea07a'; ctx.strokeRect(14.5, y0 + 1.5, 91, 6);
-  text('MFD-1  TAD/WPN', 16, y0 + 2, '#b8f0c0');
-  // luces cautela tipo cabina
-  const blink = (G.t * 2 | 0) % 2;
-  const caut = p.heat > 85;
-  ctx.fillStyle = blink ? '#7dff3a' : '#244a1a'; ctx.fillRect(W - 54, y0 + 2, 8, 4); text('SYS', W - 53, y0 + 2, '#081008');
-  ctx.fillStyle = caut ? (blink ? '#ff5a3a' : '#601a10') : '#3a2a10'; ctx.fillRect(W - 44, y0 + 2, 10, 4); text('HOT', W - 43, y0 + 2, caut ? '#fff0d0' : '#6a5a3a');
-  ctx.fillStyle = (G.smokeCd || 0) > 0 ? '#5a5a40' : '#2a4a2a'; ctx.fillRect(W - 32, y0 + 2, 10, 4); text('SMK', W - 31, y0 + 2, (G.smokeCd || 0) > 0 ? '#c8c8a0' : '#8ae08a');
-
-  const tgt = (G.track && G.lock) || G.hover;
-  const mode = G.track ? 'TRK' : (OPTS.autoFire ? 'AUTO' : 'MAN');
-  const hdg = ((Math.round((p.h * 180 / Math.PI) % 360) + 360) % 360);
-  const spd = Math.round(Math.abs(p.spd) / SPD * 4.5);
-
-  const cell = (x, w, label, value, vc = '#d8f0d8') => {
-    ctx.fillStyle = 'rgba(10,28,16,0.95)'; ctx.fillRect(x, y0 + 10, w, telH - 15);
-    ctx.strokeStyle = '#3f6a48'; ctx.strokeRect(x + 0.5, y0 + 10.5, w - 1, telH - 16);
-    text(label, x + 3, y0 + 11, '#76a07a');
-    text(value, x + 3, y0 + 21, vc);
-  };
-
-  // cinta de rumbo/velocidad (izquierda)
-  cell(14, 54, 'HDG/SPD', String(hdg).padStart(3, '0') + '° ' + spd, '#b8f0c0');
-
-  if (tgt) {
-    const tName = (tgt.name || tgt.kind || 'TGT').slice(0, 9).toUpperCase();
-    const distM = Math.round(Math.hypot(tgt.x - p.x, tgt.y - p.y) / PXM);
-    const brg = ((Math.round((Math.atan2(tgt.y - p.y, tgt.x - p.x) * 180 / Math.PI) % 360) + 360) % 360);
-    const frac = tgt.kind === 'mech' ? (Object.values(tgt.armor).reduce((s, v) => s + v, 0) / Math.max(1, Object.values(tgt.maxArmor).reduce((s, v) => s + v, 0))) : (tgt.hp / Math.max(1, tgt.maxHp));
-    const pct = Math.round(clamp(frac, 0, 1) * 100);
-    const covered = !canSee(player, tgt);
-    const offScreen = !onScreen(tgt, 0);
-    const st = !tgt.alive ? 'KILL' : offScreen ? 'OFFSCRN' : covered ? 'COVERED' : 'TRACK';
-    const stC = st === 'TRACK' ? '#7dff6a' : st === 'COVERED' ? '#ffd23a' : '#ff8a5a';
-
-    cell(72, 84, 'TGT', tName, G.track ? '#ffb08a' : '#ffd86a');
-    cell(160, 44, 'RNG', distM + 'M', '#e8f0d0');
-    cell(208, 44, 'BRG', String(brg).padStart(3, '0') + '°', '#e8f0d0');
-
-    // blindaje objetivo
-    ctx.fillStyle = 'rgba(10,28,16,0.95)'; ctx.fillRect(256, y0 + 10, 84, telH - 15);
-    ctx.strokeStyle = '#3f6a48'; ctx.strokeRect(256.5, y0 + 10.5, 83, telH - 16);
-    text('TGT ARM', 259, y0 + 11, '#76a07a');
-    bar(259, y0 + 21, 50, 5, pct / 100, pct < 30 ? '#ff5a3a' : '#7dff3a', '#201a10');
-    text(pct + '%', 337, y0 + 21, '#e8f0d0', 1, 'right');
-
-    // estado
-    ctx.fillStyle = 'rgba(10,28,16,0.95)'; ctx.fillRect(344, y0 + 10, 70, telH - 15);
-    ctx.strokeStyle = st === 'COVERED' ? '#8a7a2a' : '#3f6a48'; ctx.strokeRect(344.5, y0 + 10.5, 69, telH - 16);
-    text('TGT STA', 347, y0 + 11, '#76a07a');
-    ctx.fillStyle = stC; ctx.fillRect(347, y0 + 22, 5, 5);
-    text(st, 355, y0 + 21, stC);
-  } else {
-    cell(72, 220, 'TGT', 'NO TARGET  [Q] LOCK  [R] TRK', '#8ea88a');
+function drawMissionMFD(x, y, w, h) {
+  mfdBox(x, y, w, h, 'MISION', '#9fd8a8');
+  if (G.mode === 'train') {
+    const mn = (MAPS[G.mapI] && MAPS[G.mapI].name) || '';
+    text('ENTRENAMIENTO', x + 4, y + 12, '#7fe6ff');
+    text(mn.slice(0, 12), x + 4, y + 20, '#a8c0a8');
+    text((G.trainArmed ? 'ARMADOS' : 'DESARMADOS') + ' [O]', x + 4, y + 28, G.trainArmed ? '#ff9a6a' : '#8ac8ff');
+    text('[N] BLANCO', x + 4, y + 36, '#8aa090');
+    return;
   }
+  const o = OBJECTIVES[G.objI] || { name: 'MISION' };
+  const left = Math.max(0, (G.timeLimit || 0) - (G.missionT || 0));
+  text((o.name || '').slice(0, 16), x + 4, y + 12, '#ffd23a');
+  text('T-' + fmtT(left), x + w - 4, y + 12, left < 30 && (G.t * 2 | 0) % 2 ? '#ff3a3a' : '#e8f0d0', 1, 'right');
+  const aliveA = ents.filter(e => e.alive && e.team === 'A' && e.spec).length, aliveB = ents.filter(e => e.alive && e.team === 'B' && e.spec).length;
+  const tA = (G.tickets && G.tickets.A != null) ? G.tickets.A : 0;
+  const tB = (G.tickets && G.tickets.B != null) ? G.tickets.B : 0;
+  text('AZUL ' + tA + ' /' + aliveA, x + 4, y + 21, '#8ac8ff');
+  text('ROJO ' + aliveB + '/' + tB, x + 4, y + 29, '#ff9a80');
+  if (G.cap) {
+    const c = G.cap.contested ? ((G.t * 4 | 0) % 2 ? '#ff9a2a' : '#7a4a10') : G.objId === 'asalto' ? '#5aa0ff' : '#ff5a3a';
+    bar(x + 4, y + 37, w - 8, 4, G.cap.prog || 0, c, '#1a1a1a');
+    text(G.cap.contested ? 'DISPUTADO' : 'ALFA ' + Math.round((G.cap.prog || 0) * 100) + '%', x + 4, y + 43, c);
+  } else if (G.cq && world.points) {
+    let xx = x + 4;
+    world.points.forEach((pt) => { const ow = G.cq.owner[world.points.indexOf(pt)], c = ow === 'A' ? '#5aa0ff' : ow === 'B' ? '#ff5a3a' : '#8a8a8a'; ctx.fillStyle = c; ctx.fillRect(xx, y + 37, 14, 7); ctx.fillStyle = '#000'; ctx.fillRect(xx + 1, y + 38, 12, 5); text(pt.name[0], xx + 7, y + 38, c, 1, 'center', null); xx += 16; });
+    const sA = (G.cq.score && G.cq.score.A) || 0, sB = (G.cq.score && G.cq.score.B) || 0;
+    text(sA + '-' + sB, x + w - 4, y + 38, '#c8d0c0', 1, 'right');
+  } else if (G.objId === 'escolta' && world.route) {
+    const R = world.route, live = G.trucks.filter(t => t.alive && !t.done), lead = live[0]; const prog = lead ? lead.wp / R.length : (G.delivered ? 1 : 0);
+    bar(x + 4, y + 37, w - 8, 4, prog, '#8ac8ff', '#1a1a1a');
+    text('OK ' + (G.delivered||0) + '/2  KO ' + (G.lost||0), x + 4, y + 43, '#c8d0c0');
+  }
+}
 
-  // modo disparo / master arm
-  ctx.fillStyle = 'rgba(10,28,16,0.95)'; ctx.fillRect(W - 96, y0 + 10, 82, telH - 15);
-  ctx.strokeStyle = OPTS.autoFire ? '#6a8a44' : '#3f6a48'; ctx.strokeRect(W - 95.5, y0 + 10.5, 81, telH - 16);
-  text('MASTER ARM', W - 93, y0 + 11, '#76a07a');
-  text(mode + (OPTS.autoFire ? ' [SPC]' : ''), W - 93, y0 + 21, OPTS.autoFire ? '#7dff6a' : '#ffd86a');
-  if (G.thermal) text('FLIR', W - 18, y0 + 11, '#ff8ae0', 1, 'right');
+function drawLeftCockpit() {
+  const p = player;
+  const w = VPX, h = H, x = 0, y = 0;
+  if (w <= 0) return;
+  ctx.fillStyle = '#1f2620'; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = '#0b120d'; ctx.fillRect(x + 2, y + 2, w - 3, h - 4);
+  ctx.strokeStyle = '#5a6a58'; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  ctx.fillStyle = '#2a3a2a'; ctx.fillRect(w - 2, y, 2, h);
+  ctx.fillStyle = '#98a890';
+  for (let ry = 14; ry < h; ry += 46) { ctx.fillRect(x + 3, ry, 2, 2); ctx.fillRect(w - 7, ry, 2, 2); }
+  ctx.fillStyle = '#2a3a2c'; ctx.fillRect(x + 4, y + 3, w - 10, 10);
+  ctx.strokeStyle = '#7ea07a'; ctx.strokeRect(x + 4.5, y + 3.5, w - 11, 9);
+  text('PILOTO / MFD-L', x + 7, y + 5, '#b8f0c0');
+  const blink = (G.t * 2 | 0) % 2;
+  ctx.fillStyle = blink ? '#7dff3a' : '#244a1a'; ctx.fillRect(w - 20, y + 6, 4, 4);
+  ctx.fillStyle = (p && p.heat > 85) ? (blink ? '#ff5a3a' : '#601a10') : '#3a2a10'; ctx.fillRect(w - 14, y + 6, 4, 4);
 
-  // scanline CRT
-  const scanY = y0 + 6 + ((G.t * 22) % (telH - 12));
-  ctx.fillStyle = 'rgba(120,255,140,0.06)'; ctx.fillRect(14, scanY, W - 28, 1);
+  const pad = 4, gap = 3, innerW = w - pad * 2 - 2;
+  let yy = y + 16;
+  const schematicH = clamp(Math.floor(h * 0.30), 64, 90);
+  const statusH = clamp(Math.floor(h * 0.26), 58, 78);
+  const weapH = Math.max(56, h - yy - schematicH - statusH - gap * 3 - 4);
+  if (p && p.alive) {
+    drawMechSchematic(x + pad, yy, innerW, schematicH, p, 'TU MECH', { hitPart: G.hitPart, hitT: G.hitPartT });
+    yy += schematicH + gap;
+    drawStatusCompact(x + pad, yy, innerW, statusH);
+    yy += statusH + gap;
+    drawWeaponsCompact(x + pad, yy, innerW, weapH);
+  } else {
+    mfdBox(x + pad, yy, innerW, schematicH, 'TU MECH', '#9fd8a8'); text('SIN SEÑAL', x + pad + innerW/2, yy + schematicH/2, '#8a6a5a', 1, 'center');
+    yy += schematicH + gap;
+    mfdBox(x + pad, yy, innerW, statusH, 'ENG/FLT', '#9fd8a8'); text('OFFLINE', x + pad + 6, yy + 16, '#8a6a5a');
+    yy += statusH + gap;
+    mfdBox(x + pad, yy, innerW, weapH, 'WPN/STS', '#9fd8a8'); text('OFFLINE', x + pad + 6, yy + 16, '#8a6a5a');
+  }
+}
+
+function drawRightCockpit() {
+  const p = player;
+  const w = W - (VPX + VPW), h = H, x = VPX + VPW, y = 0;
+  if (w <= 0) return;
+  ctx.fillStyle = '#1f2620'; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = '#0b120d'; ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+  ctx.strokeStyle = '#5a6a58'; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  ctx.fillStyle = '#2a3a2a'; ctx.fillRect(x, y, 2, h);
+  ctx.fillStyle = '#98a890';
+  for (let ry = 14; ry < h; ry += 46) { ctx.fillRect(x + 4, ry, 2, 2); ctx.fillRect(x + w - 6, ry, 2, 2); }
+  ctx.fillStyle = '#2a3a2c'; ctx.fillRect(x + 4, y + 3, w - 10, 10);
+  ctx.strokeStyle = '#7ea07a'; ctx.strokeRect(x + 4.5, y + 3.5, w - 11, 9);
+  text('BATALLA / MFD-R', x + 7, y + 5, '#b8f0c0');
+
+  const pad = 4, gap = 3, innerW = w - pad * 2 - 2;
+  let yy = y + 16;
+  const tgt = (G.track && G.lock) || G.hover || null;
+  const missionH = clamp(Math.floor(h * 0.18), 52, 62);
+  const tgtH = clamp(Math.floor(h * 0.24), 58, 80);
+  const telH = 52;
+  const mapH = clamp(Math.floor(h * 0.24), 62, 92);
+  const squadH = Math.max(46, h - yy - missionH - tgtH - telH - mapH - gap * 5 - 4);
+  drawMissionMFD(x + pad, yy, innerW, missionH); yy += missionH + gap;
+  drawMechSchematic(x + pad, yy, innerW, tgtH, tgt, 'TGT/DMG', { hitPart: null, hitT: 0 }); yy += tgtH + gap;
+  drawTargetTelemetry(x + pad, yy, innerW, telH, tgt); yy += telH + gap;
+  drawMapMFD(x + pad, yy, innerW, mapH); yy += mapH + gap;
+  drawTeamCompact(x + pad, yy, innerW, squadH);
 }
 
 function drawHitIndicator() {
   if (!G.hitFlash || G.hitFlash <= 0 || !player) return;
   const a = G.hitDir - (player.ta || player.h); // relativo a la dirección del torso
-  const cx = W / 2, cy = H / 2 - 10, r = 34;
+  const cx = VPX + VPW / 2, cy = VPY + VPH / 2 - 10, r = 34;
   ctx.save();
   ctx.globalAlpha = Math.min(0.9, G.hitFlash * 3);
   ctx.translate(cx, cy);
@@ -762,20 +761,21 @@ function drawHitIndicator() {
 
 function drawHUD() {
   const p = player;
-  drawMissionBar();
-  if (G.mode !== 'train' && p && p.alive) { for (const q of world.points) edgeMarker(q.x, q.y, q.name, capColor(q)); if (world.extract) edgeMarker(world.extract.x, world.extract.y, 'EXTRACCION', '#6dff4a'); const lead = G.trucks.find(t => t.alive && !t.done); if (lead) edgeMarker(lead.x, lead.y, 'CONVOY', '#8ac8ff'); }
+  // HUD de juego en viewport, cabina en bordes laterales
+  if (G.mode !== 'train' && p && p.alive && world) { for (const q of (world.points||[])) edgeMarker(q.x, q.y, q.name, capColor(q)); if (world.extract) edgeMarker(world.extract.x, world.extract.y, 'EXTRACCION', '#6dff4a'); const lead = (G.trucks||[]).find(t => t.alive && !t.done); if (lead) edgeMarker(lead.x, lead.y, 'CONVOY', '#8ac8ff'); }
   if (G.track && G.lock) edgeMarker(G.lock.x, G.lock.y, 'BLANCO', '#ff3a3a');
   drawReticle();
   drawHitIndicator();
-  drawBottomPanel();
-  drawTelemetry();
+  // marcos de cabina (izq: mech propio, der: batalla/rivales)
+  drawLeftCockpit();
+  drawRightCockpit();
   if (!p || !p.alive) {
-    if (G.mode === 'battle') { const r = G.respawns.find(q => q.spec.isPlayer); text(r ? 'EYECTADO · NUEVO MECH EN ' + Math.ceil(r.t - G.missionT) + 'S' : 'SIN REFUERZOS', W / 2, H / 2 + 30, '#ff6a3a', 1, 'center'); }
+    if (G.mode === 'battle') { const r = (G.respawns||[]).find(q => q.spec && q.spec.isPlayer); text(r ? 'EYECTADO · NUEVO MECH EN ' + Math.ceil(r.t - (G.missionT||0)) + 'S' : 'SIN REFUERZOS', VPX + VPW / 2, VPH / 2 + 30, '#ff6a3a', 1, 'center'); }
     drawMsg(); return;
   }
-  if (G.ejectT > 0) { text('EYECCION', W / 2, H * 0.62, '#ff6a3a', 1, 'center'); bar(W / 2 - 30, H * 0.62 + 8, 60, 4, G.ejectT / 1.2, '#ff6a3a', '#300'); }
-  if (p.shutdown > 0) { text('APAGADO · REINICIO EN ' + p.shutdown.toFixed(1) + 'S', W / 2, H * 0.6, '#ff3a3a', 2, 'center'); crtStatic = 0.18; }
-  else if (p.heat > 85 && (G.t * 3 | 0) % 2) text('¡CALOR CRITICO!', W / 2, H * 0.6, '#ff3a3a', 1, 'center');
+  if (G.ejectT > 0) { text('EYECCION', VPX + VPW / 2, VPH * 0.62, '#ff6a3a', 1, 'center'); bar(VPX + VPW / 2 - 30, VPH * 0.62 + 8, 60, 4, G.ejectT / 1.2, '#ff6a3a', '#300'); }
+  if (p.shutdown > 0) { text('APAGADO · REINICIO EN ' + p.shutdown.toFixed(1) + 'S', VPX + VPW / 2, VPH * 0.6, '#ff3a3a', 2, 'center'); crtStatic = 0.18; }
+  else if (p.heat > 85 && (G.t * 3 | 0) % 2) text('¡CALOR CRITICO!', VPX + VPW / 2, VPH * 0.6, '#ff3a3a', 1, 'center');
   drawMsg();
   if (TOUCH) drawTouch();
 }

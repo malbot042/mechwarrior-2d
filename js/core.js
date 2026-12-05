@@ -32,6 +32,12 @@ const store = {
 const ZOOMS = [[480, 270, 'CERCA'], [576, 324, 'NORMAL'], [672, 378, 'LEJOS'], [768, 432, 'MUY LEJOS']];
 let ZI = clamp(store.get('zoom', 1) | 0, 0, ZOOMS.length - 1);
 let W = ZOOMS[ZI][0], H = ZOOMS[ZI][1];
+let VPX = 0, VPY = 0, VPW = W, VPH = H; // viewport de juego (centro, entre marcos de cabina)
+function layoutVP() {
+  const inGame = (typeof G !== 'undefined' && G) && (G.state === 'play' || G.state === 'pause' || G.state === 'result' || (G.state === 'options' && G.optFrom === 'pause'));
+  const side = inGame ? Math.round(clamp(W * 0.18, 128, 172)) : 0;
+  VPX = side; VPY = 0; VPW = W - side * 2; VPH = H;
+}
 const UW = 480, UH = 270;           // caja fija para menús y hangar
 const scr = document.getElementById('screen');
 const dctx = scr.getContext('2d');
@@ -48,6 +54,7 @@ function setZoom(i) {
   for (const c of [game, lightC, chR, chG, chB]) { c.width = W; c.height = H; }
   bloomC.width = W / 2; bloomC.height = H / 2;
   ctx.imageSmoothingEnabled = false;
+  layoutVP();
   store.set('zoom', ZI); resize();
 }
 let UIX = 0, UIY = 0;

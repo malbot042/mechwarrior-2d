@@ -114,7 +114,7 @@ function updatePlayer(dt) {
     }
   }
   else if (aimMode === 'mouse' && OPTS.pointer) {
-    ax = mouse.x + G.cam.x; ay = mouse.y + G.cam.y;
+    ax = (mouse.x - VPX) + G.cam.x; ay = (mouse.y - VPY) + G.cam.y;
     let bd = 1e9; for (const o of ents) { if (!o.alive || o.team === p.team || o.done || o.kind === 'truck' && o.team === p.team) continue; const d = Math.hypot(o.x - ax, o.y - ay); if (d < o.r + 6 && d < bd && visToPlayer(o)) { bd = d; tgt = o; } }
   } else {
     const c = Math.cos(G.keyAim), s = Math.sin(G.keyAim); ax = p.x + c * 140; ay = p.y + s * 140;
@@ -184,7 +184,7 @@ function updateCamera(dt, snap) {
   if (player && player.alive) {
     fx = player.x; fy = player.y;
     if (player.kind === 'plane') { fx += Math.cos(player.h) * 70; fy += Math.sin(player.h) * 70; }   // el avión ve lo que tiene delante
-    else if (aimMode === 'mouse' && !G.track) { fx += (mouse.x - W / 2) * 0.28; fy += (mouse.y - H / 2) * 0.28; }
+    else if (aimMode === 'mouse' && !G.track) { fx += ((mouse.x - VPX) - VPW / 2) * 0.28; fy += ((mouse.y - VPY) - VPH / 2) * 0.28; }
     else if (G.track && G.lock) { fx += (G.lock.x - player.x) * 0.3; fy += (G.lock.y - player.y) * 0.3; }
     else { fx += Math.cos(G.keyAim) * 50; fy += Math.sin(G.keyAim) * 50; }
   } else {
@@ -193,7 +193,7 @@ function updateCamera(dt, snap) {
     else if (G.respawns.some(r => r.spec && r.spec.isPlayer) || !ally) { const b = world.bases.A; fx = b.x; fy = b.y; }
     else { fx = ally.x; fy = ally.y; }   // sin refuerzos: sigue a un aliado
   }
-  const tx = clamp(fx - W / 2, 0, world.w * TS - W), ty = clamp(fy - H / 2, 0, world.h * TS - H);
+  const tx = clamp(fx - VPW / 2, 0, Math.max(0, world.w * TS - VPW)), ty = clamp(fy - VPH / 2, 0, Math.max(0, world.h * TS - VPH));
   const k = snap ? 1 : Math.min(1, dt * 6); G.cam.x += (tx - G.cam.x) * k; G.cam.y += (ty - G.cam.y) * k;
 }
 
