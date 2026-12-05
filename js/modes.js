@@ -88,6 +88,14 @@ function updatePlayer(dt) {
     const mouseRecent = OPTS.pointer && (G.t - (G.mouseT || -9) < 1.5);
     if (!mouseRecent) { G.keyAim = want; if (aimMode === 'mouse') aimMode = 'keys'; }
   }
+  // flechas: giran la cabina/torso del mech
+  const arx = (K('arrowright') ? 1 : 0) - (K('arrowleft') ? 1 : 0);
+  const ary = (K('arrowdown') ? 1 : 0) - (K('arrowup') ? 1 : 0);
+  if ((arx || ary) && !G.track) {
+    G.keyAim = Math.atan2(ary, arx);
+    if (aimMode !== 'pad' && aimMode !== 'touch') aimMode = 'keys';
+    G.mouseT = -9;
+  }
   if (PA('lock') || pressed.tab) { if (G.lock) cycleTarget(1); else lockNearest(); }
   if (PA('track')) { if (G.track) { G.track = false; G.lock = null; msg('SEGUIMIENTO DESACTIVADO', '#7fe6ff', 1); } else lockNearest(); }
   if (pressed.c) deploySmoke(p);
