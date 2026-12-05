@@ -259,27 +259,43 @@ function trainKinds() { return trainPreset().kinds; }
 function startTraining() {
   const c = world.bases.A, s = playerSpec();
   player = makeUnit(s.chId, s.cfg, 'A', c.x, c.y + 40, { name: 'LANZA-1' }); player.isPlayer = true; applyUpgrades(player); ents.push(player);
+  // escuadra aliada de entrenamiento
+  ALLY_ROSTER.slice(0, 3).forEach((chId, i) => {
+    const p = freeSpot(c.x + (i - 1) * 28, c.y + 70 + (i % 2) * 18, 14);
+    const a = makeUnit(chId, defaultConfig(chassisById(chId)), 'A', p.x, p.y, { name: 'LANZA-' + (i + 2), h: -Math.PI / 2 });
+    a.spec = { slot: i }; makeAI(a, { slot: i, home: c }); ents.push(a);
+  });
   G.trainArmed = false; G.trainQ = []; G.walked = 0; G.turned = 0; G.showLessons = true;
   const hasW = world.t.some(v => v === T_WA), hasT = world.t.some(v => v === T_TR);
   const mechOnly = ['torso', 'jump', 'heat'], groundOnly = ['water', 'tree'];
   G.lessons = LESSONS.filter(([id]) => (id !== 'water' || hasW) && (id !== 'tree' || hasT) && (player.kind === 'mech' || !mechOnly.includes(id)) && (!player.fly || !groundOnly.includes(id)) && (!/^g\d$/.test(id) || player.weapons.some(w => w.g === +id[1] - 1))).map(([id, n]) => ({ id, n, done: false }));
+  // objetivos distribuidos por el mapa en zonas aleatorias
   const kinds = trainKinds();
-  let n = 0;
-  for (const k of kinds) {
-    const count = (k === 'static') ? 3 : (k === 'moving') ? 2 : 1;
-    for (let i = 0; i < count; i++) spawnTrainTarget(k, n++);
+  const total = Math.max(6, kinds.length ? kinds.length * 2 : 4);
+  for (let i = 0; i < total; i++) {
+    const kind = kinds.length ? kinds[i % kinds.length] : 'static';
+    spawnTrainTarget(kind, i);
   }
-  if (!kinds.length) { spawnTrainTarget('static', 0); spawnTrainTarget('static', 1); }
-  msg('ENTRENAMIENTO', '#7fe6ff', 3, 'PRACTICA LIBRE: NO HAY MUERTE · [N] NUEVO BLANCO');
+  msg('ENTRENAMIENTO', '#7fe6ff', 3, 'ESCUADRA + BLANCOS EN ZONAS ALEATORIAS · [N] NUEVO BLANCO');
+}
+function trainSpot(r = 18, minDist = 120) {
+  const Wm = world.w * TS, Hm = world.h * TS;
+  for (let i = 0; i < 40; i++) {
+    const x = rand(Wm * 0.12, Wm * 0.88), y = rand(Hm * 0.12, Hm * 0.88);
+    if (player && Math.hypot(x - player.x, y - player.y) < minDist) continue;
+    const p = freeSpot(x, y, r);
+    if (Math.hypot(p.x - x, p.y - y) < 80) return p;
+  }
+  const a = rand(0, 6.283), d = rand(minDist, minDist + 160);
+  return freeSpot((player ? player.x : world.bases.A.x) + Math.cos(a) * d, (player ? player.y : world.bases.A.y) + Math.sin(a) * d, r);
 }
 function spawnTrainTarget(kind, i) {
-  const c = world.bases.A;
-  if (kind === 'static') { const a = -Math.PI / 2 + (i - 1) * 0.5 + rand(-0.15, 0.15), d = rand(80, 135), p = freeSpot(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, 12); ents.push(makeTarget(p.x, p.y)); }
-  else if (kind === 'moving') { const a = rand(0, 6.283), d = rand(70, 120), p = freeSpot(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, 12); ents.push(makeTarget(p.x, p.y, { moving: true, mdir: a + Math.PI / 2 })); }
-  else if (kind === 'tank') { const p = freeSpot(c.x + rand(-80, 80), c.y - rand(90, 150), 40); const t = makeTank('B', p.x, p.y); if (G.trainArmed) makeAI(t); ents.push(t); }
-  else if (kind === 'heli') { const p = freeSpot(c.x + rand(-100, 100), c.y - rand(100, 170), 50); const h = makeHeli('B', p.x, p.y); if (G.trainArmed) makeAI(h); ents.push(h); }
+  if (kind === 'static') { const p = trainSpot(12, 90); ents.push(makeTarget(p.x, p.y)); }
+  else if (kind === 'moving') { const p = trainSpot(12, 90), a = rand(0, 6.283); ents.push(makeTarget(p.x, p.y, { moving: true, mdir: a })); }
+  else if (kind === 'tank') { const p = trainSpot(40, 120); const t = makeTank('B', p.x, p.y); if (G.trainArmed) makeAI(t); ents.push(t); }
+  else if (kind === 'heli') { const p = trainSpot(50, 140); const h = makeHeli('B', p.x, p.y); if (G.trainArmed) makeAI(h); ents.push(h); }
   else if (kind === 'mech') {
-    const p = freeSpot(c.x + rand(-80, 80), c.y - rand(100, 160), 40);
+    const p = trainSpot(40, 120);
     const chId = trainMechId(), ch = chassisById(chId);
     const e = makeMech(chId, defaultConfig(ch), 'B', p.x, p.y, { name: ch.name }); e.value = 0;
     if (G.trainArmed) makeAI(e); ents.push(e);
@@ -305,6 +321,19 @@ function updateTraining(dt) {
   // reparación lenta
   if (p.alive && G.t - p.lastHitT > 3) { if (p.kind === 'mech') for (const s of SECTIONS) p.armor[s] = Math.min(p.maxArmor[s], p.armor[s] + 2 * dt); else p.hp = Math.min(p.maxHp, p.hp + 2 * dt); }
   for (let i = G.trainQ.length - 1; i >= 0; i--) if (G.t >= G.trainQ[i].t) { spawnTrainTarget(G.trainQ[i].kind, 1); G.trainQ.splice(i, 1); }
+  // reponer escuadra aliada caída
+  G.trainAllyT = (G.trainAllyT || 0) - dt;
+  if (G.trainAllyT <= 0) {
+    G.trainAllyT = 6;
+    for (let i = 0; i < 3; i++) {
+      const name = 'LANZA-' + (i + 2);
+      if (ents.some(e => e.alive && e.team === 'A' && e.name === name)) continue;
+      const c = world.bases.A, chId = ALLY_ROSTER[i] || 'centinela';
+      const sp = freeSpot(c.x + (i - 1) * 28, c.y + 70 + (i % 2) * 18, 14);
+      const a = makeUnit(chId, defaultConfig(chassisById(chId)), 'A', sp.x, sp.y, { name, h: -Math.PI / 2 });
+      a.spec = { slot: i }; makeAI(a, { slot: i, home: c }); ents.push(a);
+    }
+  }
 }
 
 // ---------- batalla (y estrategia) ----------
@@ -391,13 +420,13 @@ function countIn(p, r) { let a = 0, b = 0; for (const e of ents) { if (!e.alive 
 function updateBattle(dt) {
   const o = G.objId;
   // órdenes a la escuadra
-  if ((G.mode === 'battle' || G.mode === 'camp') && G.view === 'pilot') {
+  if ((G.mode === 'battle' || G.mode === 'camp' || G.mode === 'train') && G.view === 'pilot') {
     if (pressed['1']) squadOrder('follow');
     if (pressed['2']) squadOrder('attack');
     if (pressed['3']) squadOrder('objective');
     if (pressed['4']) squadOrder('free');
-    // eyección voluntaria
-    if (player && player.alive && KA('eject')) { G.ejectT += dt; if (G.ejectT >= 1.2) { G.ejectT = 0; msg('¡EYECCIÓN!', '#ff6a3a', 2); kill(player, null); } } else G.ejectT = 0;
+    // eyección voluntaria (solo en batalla)
+    if (G.mode !== 'train' && player && player.alive && KA('eject')) { G.ejectT += dt; if (G.ejectT >= 1.2) { G.ejectT = 0; msg('¡EYECCIÓN!', '#ff6a3a', 2); kill(player, null); } } else if (G.mode !== 'train') G.ejectT = 0;
   }
   // objetivos
   if (G.cap) {

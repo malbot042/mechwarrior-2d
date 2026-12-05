@@ -550,7 +550,7 @@ function drawTeamCompact(x, y, w, h) {
 
 function drawOrdersCompact(x, y, w, h) {
   mfdBox(x, y, w, h, 'ORDENES SQD', '#9fd8c8');
-  if (G.mode !== 'battle') { text('SIN ESCUADRA', x + 4, y + 14, '#7a8a7a'); return; }
+  if (G.mode !== 'battle' && G.mode !== 'train' && G.mode !== 'camp') { text('SIN ESCUADRA', x + 4, y + 14, '#7a8a7a'); return; }
   const orders = [
     { k: '1', id: 'follow', label: 'SEGUIR' },
     { k: '2', id: 'attack', label: 'ATACAR' },

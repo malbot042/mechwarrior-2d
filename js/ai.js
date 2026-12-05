@@ -85,7 +85,7 @@ function aiThink(e) {
   ai.goal = null; ai.engage = true; ai.leash = null; ai.search = null;
   const P = world.points, obj = G.objId;
   const def = () => defaultGoal(e);
-  if (G.mode === 'battle' && e.team === 'A' && !e.isPlayer) {
+  if ((G.mode === 'battle' || G.mode === 'train' || G.mode === 'camp') && e.team === 'A' && !e.isPlayer) {
     const o = G.squadOrder;
     if (o === 'follow' && player && player.alive) {
       const slots = [[-30, -26], [-30, 26], [-58, -50], [-58, 50]], s = slots[ai.slot % 4], c = Math.cos(player.h), sn = Math.sin(player.h);
