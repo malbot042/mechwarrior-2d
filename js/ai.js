@@ -59,7 +59,10 @@ function aiThink(e) {
   // blanco: se mantiene mientras se vea
   if (ai.target && (!ai.target.alive)) ai.target = null;
   if (ai.target && canSee(e, ai.target)) ai.seenT = G.t;
-  const forced = ai.cmd && ai.cmd.type === 'attack' && ai.cmd.target && ai.cmd.target.alive ? ai.cmd.target : (e.team === 'A' && G.mode === 'battle' && G.squadOrder === 'attack' && G.squadTarget && G.squadTarget.alive ? G.squadTarget : null);
+  const playerLock = (e.team === 'A' && G.lock && G.lock.alive && !G.lock.done) ? G.lock : null;
+  const forced = ai.cmd && ai.cmd.type === 'attack' && ai.cmd.target && ai.cmd.target.alive ? ai.cmd.target
+    : (e.team === 'A' && G.mode === 'battle' && G.squadOrder === 'attack' && G.squadTarget && G.squadTarget.alive ? G.squadTarget
+    : playerLock);
   if (forced && forced !== ai.target && canSee(e, forced)) { ai.target = forced; ai.seenT = G.t; }
   if (!ai.target || G.t - ai.seenT > VIS_GRACE) {
     let best = null, bs = 1e9;
@@ -67,6 +70,13 @@ function aiThink(e) {
       if (!o.alive || o.team === e.team || o.done) continue;
       const d = Math.hypot(o.x - e.x, o.y - e.y); if (d > visRange(e)) continue;
       let s = d * (o.kind === 'truck' && e.team === 'B' ? 0.5 : 1) * (o.kind === 'mech' || o.kind === 'truck' ? 1 : 1.6) * (o === ai.hitBy ? 0.7 : 1) * (o.kind === 'target' ? 1.2 : 1);
+      // aliados priorizan el blanco marcado por el jugador
+      if (e.team === 'A' && G.lock && o === G.lock) s *= 0.35;
+      // enemigos presionan más al jugador vulnerable
+      if (e.team === 'B' && o.isPlayer) {
+        const hp = o.kind === 'mech' ? (Object.values(o.armor).reduce((a,b)=>a+b,0) / Math.max(1,Object.values(o.maxArmor).reduce((a,b)=>a+b,0))) : (o.hp / Math.max(1,o.maxHp));
+        s *= (0.7 + 0.5 * hp);
+      }
       if (s < bs && canSee(e, o)) { bs = s; best = o; }
     }
     if (best) { ai.target = best; ai.seenT = G.t; } else if (G.t - ai.seenT > VIS_GRACE) ai.target = null;
@@ -169,13 +179,28 @@ function updateAI(e, dt) {
   }
   // el grupo marcha a la velocidad de su unidad más lenta
   if (ai.cmd && ai.cmd.cap && want != null && !(vis && ai.engage)) mag = Math.min(mag, ai.cmd.cap / e.maxSpd);
-  // atasco: salto o paso lateral
+  // atasco: salto o paso lateral (los mechs con jets saltan obstáculos)
   ai.chkT -= dt;
-  if (ai.chkT <= 0) { ai.chkT = 1; const moved = Math.hypot(e.x - ai.lx, e.y - ai.ly); ai.lx = e.x; ai.ly = e.y; if (want != null && mag > 0.4 && moved < 5 && !e.air) { ai.stuckT++; if (ai.stuckT >= 2) { ai.stuckT = 0; if (e.jump > 0 && e.fuel > 0.6) ai.jumpT = 1.1; else { ai.sideT = 0.9; ai.side = want + pick([-1.6, 1.6]); } ai.path = null; } } else ai.stuckT = 0; }
+  if (ai.chkT <= 0) {
+    ai.chkT = 1;
+    const moved = Math.hypot(e.x - ai.lx, e.y - ai.ly); ai.lx = e.x; ai.ly = e.y;
+    if (want != null && mag > 0.3 && moved < 6 && !e.air) {
+      ai.stuckT++;
+      if (ai.stuckT >= 1 && e.kind === 'mech' && e.jump > 0 && e.fuel > 0.35) { ai.stuckT = 0; ai.jumpT = Math.max(ai.jumpT || 0, 0.9); ai.path = null; }
+      else if (ai.stuckT >= 2) { ai.stuckT = 0; if (e.jump > 0 && e.fuel > 0.4) ai.jumpT = 1.0; else { ai.sideT = 0.9; ai.side = want + pick([-1.6, 1.6]); } ai.path = null; }
+    } else ai.stuckT = 0;
+  }
+  // salto reactivo si choca contra obstáculo y tiene jets
+  if (e.blocked && want != null && !e.air && e.kind === 'mech' && e.jump > 0 && e.fuel > 0.25 && e.heat < 85) ai.jumpT = Math.max(ai.jumpT || 0, 0.7);
   if (ai.sideT > 0) { ai.sideT -= dt; want = ai.side; mag = 1; }
-  if (ai.hitBy && e.kind === 'mech' && e.jump > 0 && e.fuel > 0.8 && !e.air && Math.random() < 0.15) ai.jumpT = 0.7;
+  if (ai.hitBy && e.kind === 'mech' && e.jump > 0 && e.fuel > 0.6 && !e.air && Math.random() < 0.2) ai.jumpT = Math.max(ai.jumpT || 0, 0.8);
   ai.hitBy = null;
-  if (ai.jumpT > 0) { ai.jumpT -= dt; e.jet = e.heat < 80; if (want == null) want = e.h; } else e.jet = false;
+  // retirada táctica si está muy dañado (mech)
+  if (e.kind === 'mech' && !e.isPlayer) {
+    const frac = Object.values(e.armor).reduce((a,b)=>a+b,0) / Math.max(1, Object.values(e.maxArmor).reduce((a,b)=>a+b,0));
+    if (frac < 0.25 && ai.goal && Math.random() < 0.02) { ai.goal = { x: e.ai.home.x, y: e.ai.home.y, r: 40 }; ai.status = 'RETIRADA'; ai.engage = true; }
+  }
+  if (ai.jumpT > 0) { ai.jumpT -= dt; e.jet = e.heat < 85; if (want == null) want = e.h; } else e.jet = false;
   // torso y disparo
   let aimA = want != null ? want : e.ta, ax = 0, ay = 0, d = 0;
   if (vis) {
