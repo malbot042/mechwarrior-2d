@@ -333,6 +333,13 @@ function updateTraining(dt) {
   if (pressed.n) { spawnNextTrainTarget(); SFX.sw(); }
   if (pressed.o) { G.trainArmed = !G.trainArmed; msg(G.trainArmed ? 'BLANCOS ARMADOS' : 'BLANCOS DESARMADOS', G.trainArmed ? '#ff6a3a' : '#7dff3a', 1.6); SFX.sw(); }
   if (pressed.i) G.showLessons = !G.showLessons;
+  // órdenes a la escuadra
+  if (G.view === 'pilot') {
+    if (pressed['1']) squadOrder('follow');
+    if (pressed['2']) squadOrder('attack');
+    if (pressed['3']) squadOrder('objective');
+    if (pressed['4']) squadOrder('free');
+  }
   // reparación lenta
   if (p.alive && G.t - p.lastHitT > 3) { if (p.kind === 'mech') for (const s of SECTIONS) p.armor[s] = Math.min(p.maxArmor[s], p.armor[s] + 2 * dt); else p.hp = Math.min(p.maxHp, p.hp + 2 * dt); }
   for (let i = G.trainQ.length - 1; i >= 0; i--) if (G.t >= G.trainQ[i].t) { spawnTrainTarget(G.trainQ[i].kind, 1); G.trainQ.splice(i, 1); }
