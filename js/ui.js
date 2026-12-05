@@ -13,10 +13,83 @@ function saveHangar(h) { h.cfgs[h.ch] = h.cfg; store.set('hangar', { ch: h.ch, c
 function saveMission() { store.set('mission', { mapI: G.mapI, timeI: G.timeI, objI: G.objI, diffI: G.diffI, modeI: G.modeI }); }
 
 // ---------- portada ----------
-const TITLE_MECHS = [0, 1, 2, 3].map(i => ({ ch: CHASSIS[i], cfg: defaultConfig(CHASSIS[i]), team: i % 2 ? 'B' : 'A', h: 0, ta: 0, phase: i, x: 0, y: 0, armor: null }));
 const menuItems = () => [...MODES, { id: 'opts', name: 'OPCIONES', d: 'VOLUMEN, EFECTO CRT, MINIMAPA Y TECLAS' }];
+let _menuDemo = null;
+function ensureMenuDemo() {
+  if (_menuDemo && G._demoActive && world && ents && ents.length) return;
+  // demo 5v5 de fondo
+  world = buildWorld(Math.floor(rand(0, MAPS.length)));
+  ents = []; projs = []; beams = []; parts = []; pops = []; flashes = []; smokes = []; pickups = []; wrecks = []; pods = [];
+  player = null;
+  G.lock = null; G.track = false; G.hover = null; G.thermal = false;
+  G.msgT = 0; G.hitFlash = 0; G.shake = 0; G.hurt = 0; G.smokeCd = 0;
+  G.mapZoom = 1; G.timeI = Math.floor(rand(0, 3)); G.objI = 0; G.objId = OBJECTIVES[0].id;
+  G.squadOrder = 'free'; G.squadTarget = null; G.squadPoint = -1; G.respawns = []; G.trucks = [];
+  G.cap = null; G.cq = null; G.missionT = 0; G.tickets = { A: 99, B: 99 };
+  G.enemySkill = 0.55; G.enemyDmg = 1; G.trainArmed = true;
+  const A = ALLY_ROSTER.slice(0, 4);
+  const B = ENEMY_ROSTER[1].slice(0, 5);
+  const spawnSide = (team, roster, base) => {
+    roster.forEach((chId, i) => {
+      const row = Math.floor(i / 3), col = i % 3 - 1;
+      const p = freeSpot(base.x + col * 34, base.y + (team === 'A' ? 1 : -1) * (30 + row * 28), 18);
+      const e = makeUnit(chId, defaultConfig(chassisById(chId)), team, p.x, p.y, { name: (team === 'A' ? 'A-' : 'B-') + (i + 1), h: team === 'A' ? -Math.PI / 2 : Math.PI / 2 });
+      makeAI(e, { slot: i, home: base }); ents.push(e);
+    });
+  };
+  spawnSide('A', ['centinela', ...A], world.bases.A);
+  spawnSide('B', B, world.bases.B);
+  G.cam = { x: world.center.x - VPW / 2, y: world.center.y - VPH / 2 };
+  _menuDemo = { t: 0 };
+  G._demoActive = true;
+}
+function updateMenuDemo(dt) {
+  ensureMenuDemo();
+  _menuDemo.t += dt;
+  pathBudget = 18;
+  updateVisibility(dt);
+  updateLanes(dt);
+  for (const e of ents) {
+    if (!e.alive) continue;
+    for (const w of (e.weapons || [])) w.cd -= dt;
+    e.flash = Math.max(0, (e.flash || 0) - dt);
+    if (e.kind === 'truck') updateTruck(e, dt);
+    else if (e.kind === 'target') updateTarget(e, dt);
+    else if (e.kind === 'heli') updateHeli(e, dt);
+    else if (e.kind === 'plane') updatePlane(e, dt);
+    else if (e.ai) updateAI(e, dt);
+    else driveMech(e, dt, null);
+    if (typeof updateHeat === 'function') updateHeat(e, dt);
+    if (e.kind !== 'target' && e.kind !== 'turret' && typeof damageSmoke === 'function') damageSmoke(e, dt);
+  }
+  if (typeof separate === 'function') separate();
+  if (typeof updateProjs === 'function') updateProjs(dt);
+  if (typeof updateFx === 'function') updateFx(dt);
+  for (let i = smokes.length - 1; i >= 0; i--) { const s = smokes[i]; s.life -= dt; s.r = Math.min(s.maxR, s.r + dt * 8); if (s.life <= 0) smokes.splice(i, 1); }
+  // cámara lenta panorámica
+  const cx = world.center.x + Math.cos(_menuDemo.t * 0.08) * world.w * TS * 0.12;
+  const cy = world.center.y + Math.sin(_menuDemo.t * 0.06) * world.h * TS * 0.10;
+  const tx = clamp(cx - VPW / 2, 0, Math.max(0, world.w * TS - VPW));
+  const ty = clamp(cy - VPH / 2, 0, Math.max(0, world.h * TS - VPH));
+  G.cam.x += (tx - G.cam.x) * Math.min(1, dt * 1.5);
+  G.cam.y += (ty - G.cam.y) * Math.min(1, dt * 1.5);
+  // reponer bajas para que la demo siga viva
+  for (const team of ['A', 'B']) {
+    const alive = ents.filter(e => e.alive && e.team === team && e.kind === 'mech').length;
+    if (alive < 5) {
+      const roster = team === 'A' ? ['centinela', ...ALLY_ROSTER] : ENEMY_ROSTER[1];
+      const chId = roster[Math.floor(rand(0, roster.length))];
+      const base = world.bases[team];
+      const p = freeSpot(base.x + rand(-50, 50), base.y + (team === 'A' ? 60 : -60), 18);
+      const e = makeUnit(chId, defaultConfig(chassisById(chId)), team, p.x, p.y, { name: (team === 'A' ? 'A' : 'B') + (1 + Math.floor(rand(0, 9))), h: team === 'A' ? -Math.PI / 2 : Math.PI / 2 });
+      makeAI(e, { slot: Math.floor(rand(0, 5)), home: base }); ents.push(e);
+    }
+  }
+  if (ents.length > 80) ents = ents.filter(e => e.alive || e.wreck).slice(-60);
+}
 function menuAct(i) { if (menuItems()[i].id === 'opts') return openOptions('menu'); G.modeI = i; enterHangar(); }
-function updateMenu() {
+function updateMenu(dt) {
+  updateMenuDemo(dt || 0.016);
   const n = menuItems().length; G.menuSel = clamp(G.menuSel == null ? G.modeI : G.menuSel, 0, n - 1);
   if (pressed.arrowup || pressed.w || pressed.padu) { G.menuSel = (G.menuSel + n - 1) % n; SFX.sw(); }
   if (pressed.arrowdown || pressed.s || pressed.padd) { G.menuSel = (G.menuSel + 1) % n; SFX.sw(); }
@@ -28,10 +101,19 @@ function updateMenu() {
 }
 function enterHangar() { auInit(); G.state = 'hangar'; G.hSel = G.hSel || 0; G.hMsg = ''; saveMission(); SFX.ok(); }
 function drawTitleBG() {
-  ctx.fillStyle = '#05080a'; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = 'rgba(80,255,140,0.06)'; const o = (G.t * 12) % 24;
-  for (let x = -24 + o; x < W; x += 24) ctx.fillRect(Math.round(x), 0, 1, H); for (let y = -24 + o; y < H; y += 24) ctx.fillRect(0, Math.round(y), W, 1);
-  TITLE_MECHS.forEach((m, i) => { const a = G.t * 0.25 + i * 1.57; m.x = W / 2 + Math.cos(a) * (W * 0.42); m.y = H / 2 + Math.sin(a) * (H * 0.36); m.h = a + Math.PI / 2; m.ta = m.h + Math.sin(G.t + i) * 0.8; m.phase += 0.08; ctx.globalAlpha = 0.5; drawMech(m, m.x, m.y, 1.6); ctx.globalAlpha = 1; });
+  ensureMenuDemo();
+  // batalla 5v5 simulada como fondo, sombreada
+  if (world && world.canvas) {
+    try { drawWorld(); } catch (e) { ctx.fillStyle = '#05080a'; ctx.fillRect(0, 0, W, H); }
+  } else {
+    ctx.fillStyle = '#05080a'; ctx.fillRect(0, 0, W, H);
+  }
+  // velo oscuro para que el menú sea legible
+  ctx.fillStyle = 'rgba(0,0,0,0.58)';
+  ctx.fillRect(0, 0, W, H);
+  // leve tinte verde HUD
+  ctx.fillStyle = 'rgba(10,30,12,0.18)';
+  ctx.fillRect(0, 0, W, H);
 }
 function drawMenu() {
   text('STEEL HORIZON', W / 2, 18, '#7dff3a', 5, 'center', '#0a3a0a');

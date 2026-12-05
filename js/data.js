@@ -135,9 +135,9 @@ const DIFFS = [
   { n: 'DIFÍCIL', c: '#ff3a3a', skill: 0.85, dmg: 1.25, d: 'PILOTOS VETERANOS. PUNTOS X1.5' },
 ];
 const MODES = [
-  { id: 'camp', name: 'CAMPAÑA', d: 'SECTORES CADA VEZ MAS DUROS · MEJORA TU MECH ENTRE MISIONES' },
   { id: 'train', name: 'ENTRENAMIENTO', d: 'PRACTICA LIBRE: DIANAS, LECCIONES Y SIN MUERTE' },
   { id: 'battle', name: 'BATALLA 5 VS 5', d: 'TU ESCUADRA CONTRA OTRA: ASALTO, DEFENSA, CONQUISTA O ESCOLTA' },
+  { id: 'camp', name: 'CAMPAÑA', d: 'SECTORES CADA VEZ MAS DUROS · MEJORA TU MECH ENTRE MISIONES' },
 ];
 const TEAMCOL = {
   A: { acc: '#3a8ae0', lt: '#8ac8ff', glass: '#50ffd8', name: 'AZUL' },

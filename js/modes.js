@@ -205,6 +205,7 @@ function updateCamera(dt, snap) {
 // ---------- arranque común ----------
 function resetWorldState() {
   ents = []; projs = []; beams = []; parts = []; flashes = []; popups = []; wrecks = []; pods = []; smokes = [];
+  G._demoActive = false; if (typeof _menuDemo !== 'undefined') _menuDemo = null;
   player = null; G.lock = null; G.track = false; G.hover = null; G.thermal = false; G.score = 0; G.kills = 0; G.missionT = 0; G.respawns = [];
   G.msgT = 0; G.ejectT = 0; G.squadOrder = 'free'; G.squadTarget = null; G.squadPoint = -1; G.trucks = []; G.cap = null; G.cq = null; G.view = 'pilot';
   G.delivered = 0; G.lost = 0; G.result = null; G.inten = 0; aimMode = TOUCH ? 'touch' : 'keys';

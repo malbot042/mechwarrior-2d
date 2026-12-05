@@ -9,16 +9,16 @@ function update(dt) {
   if (pressed.m && !['pause', 'options', 'initials'].includes(G.state) && !(G.state === 'play' && KEYMAP.minimap === 'm')) toggleMute();
   if (AU.mus) AU.mus.gain.value = (G.state === 'play' ? 0.16 : 0.1) * OPTS.mus / 6;
   switch (G.state) {
-    case 'menu': updateMenu(); break;
-    case 'hangar': updateHangar(); break;
+    case 'menu': updateMenu(dt); break;
+    case 'hangar': if (typeof updateMenuDemo==='function') updateMenuDemo(dt); updateHangar(); break;
     case 'play':
       if (pressed.escape || pressed.p) { G.state = 'pause'; G.pauseSel = 0; setJetSound(false); break; }
       updateMission(dt); break;
     case 'pause': updatePause(); break;
     case 'result': updateResult(dt); break;
-    case 'options': updateOptions(); break;
-    case 'armory': updateArmory(); break;
-    case 'initials': updateInitials(); break;
+    case 'options': if (G.optFrom !== 'pause' && typeof updateMenuDemo==='function') updateMenuDemo(dt); updateOptions(); break;
+    case 'armory': if (typeof updateMenuDemo==='function') updateMenuDemo(dt); updateArmory(); break;
+    case 'initials': if (typeof updateMenuDemo==='function') updateMenuDemo(dt); updateInitials(); break;
   }
 }
 function drawCursor() {
