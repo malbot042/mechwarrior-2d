@@ -237,15 +237,15 @@ function drawWorldView(map) {
     lctx.globalCompositeOperation = 'source-over'; lctx.globalAlpha = 1; lctx.clearRect(0, 0, W, H);
     lctx.fillStyle = G.timeI === 1 ? `rgba(40,12,0,${dark})` : `rgba(2,4,14,${dark})`; lctx.fillRect(VPX, VPY, VPW, VPH);
     lctx.globalCompositeOperation = 'destination-out';
-    for (const l of LIT) { lctx.globalAlpha = Math.min(1, l.i); lctx.drawImage(LS, l.x - cx - l.r, l.y - cy - l.r, l.r * 2, l.r * 2); }
+    for (const l of LIT) { lctx.globalAlpha = Math.min(1, l.i); lctx.drawImage(LS, VPX + l.x - cx - l.r, VPY + l.y - cy - l.r, l.r * 2, l.r * 2); }
     lctx.globalAlpha = 1; ctx.drawImage(lightC, 0, 0);
     if (G.timeI === 1) { ctx.fillStyle = 'rgba(255,110,30,0.08)'; ctx.fillRect(VPX, VPY, VPW, VPH); }
   }
   ctx.globalCompositeOperation = 'lighter';
-  if (!th) for (const l of LIT) { if (!l.c) continue; ctx.globalAlpha = Math.min(1, l.ci || 0.2) * (dark > 0 ? 1 : 0.5); ctx.drawImage(GL[l.c], l.x - cx - l.r, l.y - cy - l.r, l.r * 2, l.r * 2); }
+  if (!th) for (const l of LIT) { if (!l.c) continue; ctx.globalAlpha = Math.min(1, l.ci || 0.2) * (dark > 0 ? 1 : 0.5); ctx.drawImage(GL[l.c], VPX + l.x - cx - l.r, VPY + l.y - cy - l.r, l.r * 2, l.r * 2); }
   ctx.globalAlpha = 1;
   // pasada emisiva
-  ctx.save(); ctx.translate(-cx, -cy);
+  ctx.save(); ctx.translate(VPX - cx, VPY - cy);
   for (const b of beams) { const k = b.life / b.max; ctx.globalAlpha = k; ctx.strokeStyle = b.col; ctx.lineWidth = b.w + 1.5; ctx.beginPath(); ctx.moveTo(b.x0, b.y0); ctx.lineTo(b.x1, b.y1); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(0.6, b.w * 0.5); ctx.stroke(); }
   ctx.globalAlpha = 1; ctx.lineWidth = 1;
   for (const q of projs) {
@@ -258,15 +258,15 @@ function drawWorldView(map) {
   ctx.globalAlpha = 1;
   ctx.restore();
   drawAmbient(cx, cy);
-  for (const p of popups) { ctx.globalAlpha = clamp(p.life * 2, 0, 1); text(p.txt, p.x - cx, p.y - cy, p.c, 1, 'center'); }
+  for (const p of popups) { ctx.globalAlpha = clamp(p.life * 2, 0, 1); text(p.txt, VPX + p.x - cx, VPY + p.y - cy, p.c, 1, 'center'); }
   ctx.globalAlpha = 1;
   if (G.hurt > 0) { ctx.fillStyle = `rgba(255,0,0,${G.hurt})`; ctx.fillRect(VPX, VPY, VPW, VPH); }
-  if (player && player.alive && (player.kind === 'mech' ? player.armor.CT / player.maxArmor.CT : player.hp / player.maxHp) < 0.3) { const a = 0.12 + Math.sin(G.t * 6) * 0.08; ctx.fillStyle = `rgba(200,0,0,${a})`; ctx.fillRect(0, 0, W, 4); ctx.fillRect(0, H - 4, W, 4); ctx.fillRect(0, 0, 4, H); ctx.fillRect(W - 4, 0, 4, H); }
+  if (player && player.alive && (player.kind === 'mech' ? player.armor.CT / player.maxArmor.CT : player.hp / player.maxHp) < 0.3) { const a = 0.12 + Math.sin(G.t * 6) * 0.08; ctx.fillStyle = `rgba(200,0,0,${a})`; ctx.fillRect(VPX, VPY, VPW, 4); ctx.fillRect(VPX, VPY + VPH - 4, VPW, 4); ctx.fillRect(VPX, VPY, 4, VPH); ctx.fillRect(VPX + VPW - 4, VPY, 4, VPH); }
   return { cx, cy };
 }
 function drawThermal(cx, cy, vis) {
-  ctx.fillStyle = 'rgba(8,0,26,0.84)'; ctx.fillRect(0, 0, W, H);
-  ctx.save(); ctx.translate(-cx, -cy);
+  ctx.fillStyle = 'rgba(8,0,26,0.84)'; ctx.fillRect(VPX, VPY, VPW, VPH);
+  ctx.save(); ctx.translate(VPX - cx, VPY - cy);
   for (const w of wrecks) { const k = clamp(1 - w.t / (w.burn * 2), 0, 1); if (k <= 0) continue; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6 * k; ctx.drawImage(GL.o, w.x - 24, w.y - 24, 48, 48); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   for (const e of vis) {
     if (e.kind === 'target') { drawEnt(e, { sil: ironbow(0.35) }); continue; }
@@ -284,7 +284,7 @@ const AMB = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random
 function drawAmbient(cx, cy) {
   const a = world.pal.amb, t = G.t, md = (v, m) => ((v % m) + m) % m;
   const cfg = { dust: [18, 4, ['#d8a070', '#b08050']], pollen: [4, -3, ['#e8e8a0', '#ffffff']], fog: [3, 1, ['#a0b0a0']], ash: [-4, 8, ['#8a8a8a', '#c06030']] }[a]; if (!cfg) return;
-  for (const m of AMB) { const x = md(m.x * W + cfg[0] * t * m.z + Math.sin(t + m.s * 9) * 4 - cx * m.z * 0.3, W), y = md(m.y * H + cfg[1] * t * m.z - cy * m.z * 0.3, H); ctx.globalAlpha = (a === 'fog' ? 0.08 : 0.25) + 0.2 * Math.sin(t * 2 + m.s * 9); ctx.fillStyle = cfg[2][(m.s * cfg[2].length) | 0]; const s = a === 'fog' ? 6 : 1; ctx.fillRect(x | 0, y | 0, s, s); }
+  for (const m of AMB) { const x = VPX + md(m.x * VPW + cfg[0] * t * m.z + Math.sin(t + m.s * 9) * 4 - cx * m.z * 0.3, VPW), y = VPY + md(m.y * VPH + cfg[1] * t * m.z - cy * m.z * 0.3, VPH); ctx.globalAlpha = (a === 'fog' ? 0.08 : 0.25) + 0.2 * Math.sin(t * 2 + m.s * 9); ctx.fillStyle = cfg[2][(m.s * cfg[2].length) | 0]; const s = a === 'fog' ? 6 : 1; ctx.fillRect(x | 0, y | 0, s, s); }
   ctx.globalAlpha = 1;
 }
 
