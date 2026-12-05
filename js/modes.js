@@ -85,9 +85,13 @@ function updatePlayer(dt) {
   const h0 = p.h;
   let gunTgt = tgt, gx = ax, gy = ay;
   if (p.kind === 'mech') {
-    // piernas: WASD en ejes de pantalla; parado y fuera del arco, giran hacia la mira
+    // piernas: WASD en ejes de pantalla; con objetivo seleccionado y disparando/seguimiento, el giro se alinea solo
     let legW = want, mag = mm;
-    if (want == null && Math.abs(wrap(aimA - p.h)) > TORSO_LIMIT * 0.85) { legW = aimA; mag = 0.01; }
+    const outArc = Math.abs(wrap(aimA - p.h)) > TORSO_LIMIT * 0.85;
+    const fireIntent = (OPTS.pointer && (mouse.down || mouse.rdown) && !TOUCH) || KA('mg') || KA('cannon') || KA('missiles') || K('padg1') || K('padg2') || K('padg3') || TCH.g2 || TCH.g3 || (OPTS.autoFire && (K(' ') || K('padg3') || TCH.g3));
+    const autoTurn = (G.track && tgt) || (tgt && (G.lock || G.hover) && fireIntent);
+    if (want == null && outArc) { legW = aimA; mag = 0.01; }
+    else if (autoTurn && outArc) { legW = aimA; if (mag < 0.01) mag = 0.01; }
     p.jet = KA('jump') || TCH.jet;
     driveMech(p, dt, legW, mag);
     aimTorso(p, dt, aimA);
@@ -186,6 +190,25 @@ const LESSONS = [
   ['g1', 'AMETRALLADORA (CLIC IZQ)'], ['g2', 'CAÑON (CLIC DER)'], ['g3', 'MISILES (ESPACIO)'], ['kill', 'DESTRUYE UNA DIANA'],
   ['jump', 'SALTA CON PROPULSORES (SHIFT)'], ['heat', 'SUPERA EL 70% DE CALOR'], ['water', 'REFRIGERATE EN EL AGUA'], ['tree', 'DERRIBA UN ARBOL'], ['thermal', 'VISION TERMICA (V)'],
 ];
+const TRAIN_PRESETS = [
+  { id: 'dianas', name: 'DIANAS', kinds: ['static', 'moving'] },
+  { id: 'dianas_tank', name: 'DIANAS + TANQUE', kinds: ['static', 'moving', 'tank'] },
+  { id: 'tank', name: 'TANQUES', kinds: ['tank'] },
+  { id: 'heli', name: 'HELICOPTEROS', kinds: ['heli'] },
+  { id: 'mech', name: 'MECHS', kinds: ['mech'] },
+  { id: 'mixto', name: 'MIXTO', kinds: ['static', 'tank', 'heli', 'mech'] },
+];
+const TRAIN_MECH_IDS = ['random', 'halcon', 'centinela', 'titan', 'goliat'];
+function loadTrainCfg() {
+  const d = store.get('trainCfg', {}) || {};
+  return { preset: clamp(d.preset | 0, 0, TRAIN_PRESETS.length - 1), mechId: TRAIN_MECH_IDS.includes(d.mechId) ? d.mechId : 'random' };
+}
+function saveTrainCfg(c) { store.set('trainCfg', { preset: c.preset | 0, mechId: c.mechId || 'random' }); }
+function trainCfg() { return G.trainCfg || (G.trainCfg = loadTrainCfg()); }
+function trainPreset() { return TRAIN_PRESETS[trainCfg().preset] || TRAIN_PRESETS[0]; }
+function trainMechId() { const id = trainCfg().mechId; return id === 'random' ? CHASSIS[rint(0, CHASSIS.length - 1)].id : id; }
+function trainKinds() { return trainPreset().kinds; }
+
 function startTraining() {
   const c = world.bases.A, s = playerSpec();
   player = makeUnit(s.chId, s.cfg, 'A', c.x, c.y + 40, { name: 'LANZA-1' }); player.isPlayer = true; applyUpgrades(player); ents.push(player);
@@ -193,16 +216,32 @@ function startTraining() {
   const hasW = world.t.some(v => v === T_WA), hasT = world.t.some(v => v === T_TR);
   const mechOnly = ['torso', 'jump', 'heat'], groundOnly = ['water', 'tree'];
   G.lessons = LESSONS.filter(([id]) => (id !== 'water' || hasW) && (id !== 'tree' || hasT) && (player.kind === 'mech' || !mechOnly.includes(id)) && (!player.fly || !groundOnly.includes(id)) && (!/^g\d$/.test(id) || player.weapons.some(w => w.g === +id[1] - 1))).map(([id, n]) => ({ id, n, done: false }));
-  for (let i = 0; i < 3; i++) spawnTrainTarget('static', i);
-  for (let i = 0; i < 2; i++) spawnTrainTarget('moving', i);
-  spawnTrainTarget('tank', 0);
-  msg('ENTRENAMIENTO', '#7fe6ff', 3, 'PRACTICA LIBRE: NO HAY MUERTE');
+  const kinds = trainKinds();
+  let n = 0;
+  for (const k of kinds) {
+    const count = (k === 'static') ? 3 : (k === 'moving') ? 2 : 1;
+    for (let i = 0; i < count; i++) spawnTrainTarget(k, n++);
+  }
+  if (!kinds.length) { spawnTrainTarget('static', 0); spawnTrainTarget('static', 1); }
+  msg('ENTRENAMIENTO', '#7fe6ff', 3, 'PRACTICA LIBRE: NO HAY MUERTE · [N] NUEVO BLANCO');
 }
 function spawnTrainTarget(kind, i) {
   const c = world.bases.A;
-  if (kind === 'static') { const a = -Math.PI / 2 + (i - 1) * 0.5 + rand(-0.15, 0.15), d = rand(80, 125), p = freeSpot(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, 10); ents.push(makeTarget(p.x, p.y)); }
-  else if (kind === 'moving') { const a = rand(0, 6.283), d = rand(70, 110), p = freeSpot(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, 10); ents.push(makeTarget(p.x, p.y, { moving: true, mdir: a + Math.PI / 2 })); }
-  else { const p = freeSpot(c.x, c.y - 120, 40); const t = makeTank('B', p.x, p.y); makeAI(t); ents.push(t); }
+  if (kind === 'static') { const a = -Math.PI / 2 + (i - 1) * 0.5 + rand(-0.15, 0.15), d = rand(80, 135), p = freeSpot(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, 12); ents.push(makeTarget(p.x, p.y)); }
+  else if (kind === 'moving') { const a = rand(0, 6.283), d = rand(70, 120), p = freeSpot(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, 12); ents.push(makeTarget(p.x, p.y, { moving: true, mdir: a + Math.PI / 2 })); }
+  else if (kind === 'tank') { const p = freeSpot(c.x + rand(-80, 80), c.y - rand(90, 150), 40); const t = makeTank('B', p.x, p.y); if (G.trainArmed) makeAI(t); ents.push(t); }
+  else if (kind === 'heli') { const p = freeSpot(c.x + rand(-100, 100), c.y - rand(100, 170), 50); const h = makeHeli('B', p.x, p.y); if (G.trainArmed) makeAI(h); ents.push(h); }
+  else if (kind === 'mech') {
+    const p = freeSpot(c.x + rand(-80, 80), c.y - rand(100, 160), 40);
+    const chId = trainMechId(), ch = chassisById(chId);
+    const e = makeMech(chId, defaultConfig(ch), 'B', p.x, p.y, { name: ch.name }); e.value = 0;
+    if (G.trainArmed) makeAI(e); ents.push(e);
+  }
+}
+function spawnNextTrainTarget() {
+  const kinds = trainKinds();
+  const kind = kinds[rint(0, kinds.length - 1)] || 'static';
+  spawnTrainTarget(kind, rint(0, 3));
 }
 function lesson(id) {
   if (G.mode !== 'train' || !G.lessons) return;
@@ -213,7 +252,7 @@ function lesson(id) {
 function onTreeDown(x, y) { if (player && player.alive && G.mode === 'train' && Math.hypot(player.x - x, player.y - y) < player.r + 24) lesson('tree'); }
 function updateTraining(dt) {
   const p = player;
-  if (pressed.n) { spawnTrainTarget('static', rint(0, 2)); SFX.sw(); }
+  if (pressed.n) { spawnNextTrainTarget(); SFX.sw(); }
   if (pressed.o) { G.trainArmed = !G.trainArmed; msg(G.trainArmed ? 'BLANCOS ARMADOS' : 'BLANCOS DESARMADOS', G.trainArmed ? '#ff6a3a' : '#7dff3a', 1.6); SFX.sw(); }
   if (pressed.i) G.showLessons = !G.showLessons;
   // reparación lenta
@@ -376,7 +415,11 @@ function squadOrder(o) {
 }
 function onKill(e, attacker) {
   if (G.mode === 'train') {
-    if (e.kind === 'target' || e.kind === 'tank') { G.trainQ.push({ t: G.t + 4, kind: e.kind === 'tank' ? 'tank' : e.moving ? 'moving' : 'static' }); if (attacker && attacker.isPlayer) { lesson('kill'); popup(e.x, e.y - 12, e.name + ' DESTRUIDA', '#7dff3a'); } }
+    const trainKind = (e.kind === 'target') ? (e.moving ? 'moving' : 'static') : (e.kind === 'tank' || e.kind === 'heli' || e.kind === 'mech') ? e.kind : null;
+    if (trainKind) {
+      G.trainQ.push({ t: G.t + 4, kind: trainKind });
+      if (attacker && attacker.isPlayer) { lesson('kill'); popup(e.x, e.y - 12, (e.name || 'BLANCO') + ' DESTRUIDO', '#7dff3a'); }
+    }
     return;
   }
   const mult = scoreMult();
@@ -419,7 +462,7 @@ function endMission(win, reason) {
 function updateMission(dt) {
   pathBudget = 3;
   if (PA('minimap') && G.mode !== 'train') { OPTS.mini = !OPTS.mini; saveOpts(); }
-  if (pressed['n']) { G.mapZoom = ((G.mapZoom || 1) % 3) + 1; msg('MAPA ZOOM x' + G.mapZoom, '#7fe6ff', 0.8); SFX.sw(); }
+  if (pressed['n'] && G.mode !== 'train') { G.mapZoom = ((G.mapZoom || 1) % 3) + 1; msg('MAPA ZOOM x' + G.mapZoom, '#7fe6ff', 0.8); SFX.sw(); }
   if (PA('thermal') && G.view === 'pilot') { G.thermal = !G.thermal; SFX.sw(); lesson('thermal'); }
   if (PA('palette')) { PALI = (PALI + 1) % PALETTES.length; store.set('pal', PALI); msg('PALETA CRT: ' + PALETTES[PALI][0], '#c8d0c0', 1.2); }
   if (mouse.wheel && G.view === 'pilot') { setZoom(clamp(ZI + Math.sign(mouse.wheel), 0, ZOOMS.length - 1)); }

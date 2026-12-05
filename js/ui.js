@@ -56,8 +56,13 @@ let HG = null;
 const isCamp = () => MODES[G.modeI].id === 'camp';
 function hangarRows() {
   if (isCamp()) { if (!G.camp || G.camp.over) newCampaign(); return [{ id: 'ch', n: 'CHASIS' }, { id: 'arm', n: 'ARMERIA' }, { id: 'go', n: '>> DESPLEGAR EN EL SECTOR ' + G.camp.sector }]; }
+  const mode = MODES[G.modeI].id;
   const r = [{ id: 'ch', n: 'CHASIS' }, { id: 'arm', n: 'ARMERIA' }, { id: 'map', n: 'MAPA' }, { id: 'time', n: 'HORA' }];
-  if (MODES[G.modeI].id !== 'train') r.push({ id: 'obj', n: 'OBJETIVO' }, { id: 'diff', n: 'DIFICULTAD' });
+  if (mode !== 'train') r.push({ id: 'obj', n: 'OBJETIVO' }, { id: 'diff', n: 'DIFICULTAD' });
+  else {
+    r.push({ id: 'trainT', n: 'BLANCOS' });
+    if (trainPreset().kinds.includes('mech')) r.push({ id: 'trainMech', n: 'MODELO MECH' });
+  }
   r.push({ id: 'go', n: '>> DESPLEGAR' }); return r;
 }
 function hangarChange(row, d) {
@@ -68,6 +73,8 @@ function hangarChange(row, d) {
   else if (row.id === 'time') G.timeI = (G.timeI + d + TIMES.length) % TIMES.length;
   else if (row.id === 'obj') G.objI = (G.objI + d + OBJECTIVES.length) % OBJECTIVES.length;
   else if (row.id === 'diff') G.diffI = (G.diffI + d + DIFFS.length) % DIFFS.length;
+  else if (row.id === 'trainT') { const c = trainCfg(); c.preset = (c.preset + d + TRAIN_PRESETS.length) % TRAIN_PRESETS.length; G.trainCfg = c; saveTrainCfg(c); }
+  else if (row.id === 'trainMech') { const c = trainCfg(); const i = TRAIN_MECH_IDS.indexOf(c.mechId); c.mechId = TRAIN_MECH_IDS[(i + d + TRAIN_MECH_IDS.length) % TRAIN_MECH_IDS.length]; G.trainCfg = c; saveTrainCfg(c); }
   else return;
   SFX.sw(); saveHangar(h); saveMission();
 }
@@ -114,6 +121,8 @@ function drawHangar() {
     else if (r.id === 'arm') { val = 'CREDITOS ' + credits(); vc = '#5aa0ff'; }
     else if (r.id === 'map') val = MAPS[G.mapI].name; else if (r.id === 'time') val = TIMES[G.timeI].name;
     else if (r.id === 'obj') val = OBJECTIVES[G.objI].name; else if (r.id === 'diff') { val = DIFFS[G.diffI].n; vc = DIFFS[G.diffI].c; }
+    else if (r.id === 'trainT') { val = trainPreset().name; vc = '#ffd23a'; }
+    else if (r.id === 'trainMech') { const id = trainCfg().mechId; val = id === 'random' ? 'ALEATORIO' : chassisById(id).name; vc = '#ffd23a'; }
     text(r.n, HX + 5, y + 1, sel ? '#7fe6ff' : '#6a9a7a');
     text('<', HX + 92, y + 1, sel ? '#7dff3a' : '#3a5a3a'); text(val, HX + 100, y + 1, vc); text('>', UW - 30, y + 1, sel ? '#7dff3a' : '#3a5a3a');
   });
@@ -138,7 +147,10 @@ function drawHangar() {
   else if (r.id === 'arm') d = 'GASTA CREDITOS EN MEJORAS PERMANENTES PARA TU MECH (ENTER)';
   else if (r.id === 'map') d = MAPS[G.mapI].d; else if (r.id === 'time') d = 'ALCANCE VISUAL ' + TIMES[G.timeI].m + ' M' + (G.timeI === 2 ? ' · USA LA TERMICA (V)' : '');
   else if (r.id === 'obj') d = OBJECTIVES[G.objI].d + ' · ' + fmtT(OBJECTIVES[G.objI].time);
-  else if (r.id === 'diff') d = DIFFS[G.diffI].d; else d = mode.d;
+  else if (r.id === 'diff') d = DIFFS[G.diffI].d;
+  else if (r.id === 'trainT') d = 'ELIGE QUÉ BLANCOS APARECEN: DIANAS, TANQUES, HELICÓPTEROS, MECHS O MIXTO';
+  else if (r.id === 'trainMech') d = 'MODELO DEL MECH ENEMIGO (O ALEATORIO). EN MISIÓN: [N] NUEVO BLANCO · [O] ARMADOS';
+  else d = mode.d;
   if (isCamp() && r.id === 'go') { const nx = G.camp.next; d = 'SECTOR ' + G.camp.sector + ': ' + OBJECTIVES[nx.objI].name + ' · ' + MAPS[nx.mapI].name + ' · ' + TIMES[nx.timeI].name; }
   text(d, W / 2, 212, '#c8d0c0', 1, 'center');
   if (isCamp()) text('PUNTOS DE CAMPAÑA ' + G.camp.score + (G.camp.sector > 1 ? ' · SECTORES SUPERADOS ' + (G.camp.sector - 1) : ''), W / 2, 222, '#ffd23a', 1, 'center');

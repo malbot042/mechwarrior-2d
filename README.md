@@ -13,7 +13,7 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 | Modo | Descripción |
 |------|-------------|
 | **[1] CAMPAÑA** | Sectores encadenados, cada vez más duros, con armería entre misiones y top 10 de récords. |
-| **[2] ENTRENAMIENTO** | Práctica libre: dianas fijas y móviles, un tanque, lecciones y sin muerte. |
+| **[2] ENTRENAMIENTO** | Práctica libre: elige blancos (dianas, tanques, helicópteros o mechs y su modelo), lecciones y sin muerte. |
 | **[3] BATALLA 5 VS 5** | Tu escuadra contra otra: asalto, defensa, conquista o escolta de convoy. |
 | **[4] ESTRATEGIA** | Mandas un ejército de 16 unidades en grupos: los mueves por el mapa, les ordenas atacar o defender en conjunto y puedes pilotar cualquiera. |
 
@@ -34,7 +34,7 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 | Rueda / + − | Zoom de cámara |
 | M · O · Esc / P | Sonido · opciones/teclas · pausa (H hangar, M menú, O teclas) |
 | Z (mantener) | Batalla: eyección voluntaria |
-| O · N · I | Entrenamiento: blancos armados · nueva diana · panel de lecciones |
+| O · N · I | Entrenamiento: blancos armados · nuevo blanco (según el tipo elegido) · panel de lecciones |
 
 Sólo se dispara con el torso encarado a la mira: la retícula es verde (*FUEGO*) con un enemigo debajo, cian (*LIBRE*) sin enemigo, ámbar mientras gira el torso y roja fuera de arco. Con blanco, las armas que no llegan no disparan (*LEJOS*); sin blanco, cada arma llega hasta su alcance.
 
