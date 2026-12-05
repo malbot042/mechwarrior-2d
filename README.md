@@ -27,7 +27,7 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 | Clic der. / F / K (mantener) | Cañón: dispara solo en cuanto recarga |
 | Espacio / E | Andanada de misiles guiados hacia donde apuntas (persiguen al enemigo bajo la mira) |
 | Flechas | Sin ratón: apuntar y disparar G1 |
-| Q / Tab · R | Fijar/ciclar blanco visible · seguimiento on/off |
+| Q / E · R | Blanco siguiente/anterior · seguimiento on/off |
 | 1 · 2 · 3 · 4 | Escuadra: seguidme · atacad mi blanco · al objetivo · libre acción |
 | Shift (mantener) | Propulsores de salto |
 | C | Cortina de humo (bloquea visión enemiga, recarga 18 s) |

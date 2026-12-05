@@ -204,7 +204,7 @@ addEventListener('blur', () => { mouse.down = mouse.rdown = mouse.mdown = false;
 const K = k => !!(keys[k] || padKeys[k]);
 // teclas configurables (menú de opciones)
 const KEY_ACTIONS = [['up', 'ARRIBA', 'w'], ['down', 'ABAJO', 's'], ['left', 'IZQUIERDA', 'a'], ['right', 'DERECHA', 'd'], ['mg', 'AMETRALLADORA', 'j'], ['cannon', 'CAÑON', 'k'], ['missiles', 'MISILES', 'l'],
-  ['jump', 'SALTO', 'shift'], ['lock', 'FIJAR BLANCO', 'q'], ['track', 'SEGUIMIENTO', 'r'], ['thermal', 'VISION TERMICA', 'v'], ['palette', 'PALETA CRT', 't'], ['eject', 'EYECCION', 'x'], ['minimap', 'MINIMAPA', 'b']];
+  ['jump', 'SALTO', 'shift'], ['lock', 'BLANCO SIGUIENTE', 'q'], ['lockPrev', 'BLANCO ANTERIOR', 'e'], ['track', 'SEGUIMIENTO', 'r'], ['thermal', 'VISION TERMICA', 'v'], ['palette', 'PALETA CRT', 't'], ['eject', 'EYECCION', 'x'], ['minimap', 'MINIMAPA', 'b']];
 const KEYMAP = Object.assign(Object.fromEntries(KEY_ACTIONS.map(a => [a[0], a[2]])), store.get('keys', {}));
 const KA = a => K(KEYMAP[a]), PA = a => !!pressed[KEYMAP[a]];
 function keyName(k) { return ({ ' ': 'ESPACIO', shift: 'MAYUS', control: 'CTRL', alt: 'ALT', arrowup: 'FLECHA ARRIBA', arrowdown: 'FLECHA ABAJO', arrowleft: 'FLECHA IZQ', arrowright: 'FLECHA DER', enter: 'ENTER', tab: 'TAB', backspace: 'RETROCESO' })[k] || String(k).toUpperCase(); }

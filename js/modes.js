@@ -99,6 +99,7 @@ function updatePlayer(dt) {
     G.mouseT = -9;
   }
   if (PA('lock') || pressed.tab) { if (G.lock) cycleTarget(1); else lockNearest(); }
+  if (PA('lockPrev')) { if (G.lock) cycleTarget(-1); else { const v = visibleEnemies(); if (v.length) { G.lock = v[v.length - 1]; G.track = true; G.nextLock = v[0] || null; SFX.lock(); lesson('lock'); } else { msg('SIN BLANCOS VISIBLES', '#ff9a3a', 1.2); SFX.deny(); G.nextLock = null; } } }
   if (PA('track')) { if (G.track) { G.track = false; G.lock = null; msg('SEGUIMIENTO DESACTIVADO', '#7fe6ff', 1); } else lockNearest(); }
   if (pressed.c) deploySmoke(p);
   if (G.lock && (!G.lock.alive || !onScreen(G.lock, 0))) { G.track = false; G.lock = null; msg('BLANCO PERDIDO', '#ff9a3a', 1.2); }
@@ -232,7 +233,7 @@ function startMission() {
 
 // ---------- entrenamiento ----------
 const LESSONS = [
-  ['walk', 'CAMINA (WASD)'], ['turn', 'CAMBIA DE DIRECCION'], ['torso', 'APUNTA EL TORSO (RATON)'], ['lock', 'FIJA UN BLANCO (Q / TAB)'],
+  ['walk', 'CAMINA (WASD)'], ['turn', 'CAMBIA DE DIRECCION'], ['torso', 'APUNTA EL TORSO (RATON)'], ['lock', 'FIJA UN BLANCO (Q / E)'],
   ['g1', 'AMETRALLADORA (CLIC IZQ)'], ['g2', 'CAÑON (CLIC DER)'], ['g3', 'MISILES (ESPACIO)'], ['kill', 'DESTRUYE UNA DIANA'],
   ['jump', 'SALTA CON PROPULSORES (SHIFT)'], ['heat', 'SUPERA EL 70% DE CALOR'], ['water', 'REFRIGERATE EN EL AGUA'], ['tree', 'DERRIBA UN ARBOL'], ['thermal', 'VISION TERMICA (V)'],
 ];

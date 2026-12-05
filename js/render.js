@@ -497,6 +497,12 @@ function drawMechSchematic(x, y, w, h, ent, label, opts = {}) {
   ctx.fillRect(cx - 10, top + 24, 7, 2);
   ctx.fillRect(cx + 3, top + 24, 7, 2);
 
+  // indicador torso respecto a piernas
+  const rel = wrap((ent.ta || 0) - (ent.h || 0));
+  const relDeg = Math.round(rel * 180 / Math.PI);
+  ctx.strokeStyle = 'rgba(159,216,168,0.75)'; ctx.beginPath(); ctx.moveTo(cx, top + 10); ctx.lineTo(cx + Math.sin(rel) * 8, top + 10 - Math.cos(rel) * 8); ctx.stroke();
+  text((relDeg > 0 ? '+' : '') + relDeg + '\u00B0', x + w - 3, y + 2, '#7fa88a', 1, 'right');
+
   const armPct = Math.round(Object.values(a).reduce((s, v) => s + v, 0) / Math.max(1, Object.values(m).reduce((s, v) => s + v, 0)) * 100);
   bar(x + 4, y + h - 7, w - 8, 3, armPct / 100, armPct < 30 ? '#ff5a3a' : '#7dff3a', '#201010');
   if (hit && opts.hitT > 0) text((MOUNT_NAME[hit] || hit).slice(0, 6), x + w / 2, y + h - 13, '#ff8a5a', 1, 'center');
@@ -576,8 +582,8 @@ function drawTargetTelemetry(x, y, w, h, tgt) {
   const p = player; if (!p) return;
   if (!tgt) {
     text('NO TARGET', x + 4, y + 14, '#8ea88a');
-    text('[Q] LOCK   [R] TRK', x + 4, y + 24, '#7a9a7a');
-    text('[TAB] CICLAR', x + 4, y + 34, '#6f8a6a');
+    text('[Q] SIG   [E] ANT', x + 4, y + 24, '#7a9a7a');
+    text('[R] SEGUIMIENTO', x + 4, y + 34, '#6f8a6a');
     return;
   }
   const tName = (tgt.name || tgt.kind || 'TGT').slice(0, 10).toUpperCase();
