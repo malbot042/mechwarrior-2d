@@ -8,7 +8,7 @@ const G = {
   msg: '', msgSub: '', msgC: '#ffd23a', msgT: 0, inten: 0, thermal: false, track: false, target: null, keyAim: -Math.PI / 2,
   diffI: 1, mapI: 0, timeI: 0, objI: 0, score: 0, kills: 0, menuSel: 0,
 };
-let ents = [], projs = [], beams = [], parts = [], flashes = [], popups = [], wrecks = [], pods = [], pickups = [];
+let ents = [], projs = [], beams = [], parts = [], flashes = [], popups = [], wrecks = [], pods = [], pickups = [], smokes = [];
 let player = null;
 let EID = 0;
 

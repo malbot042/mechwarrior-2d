@@ -204,6 +204,15 @@ function drawWorldView(map) {
   }
   // cápsulas de eyección
   for (const p of pods) { const yy = p.y - p.z * 0.5; ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(Math.round(p.x) - 2, Math.round(p.y) + 1, 5, 2); if (p.t > 0.8 && p.z > 0) { ctx.fillStyle = p.team === 'A' ? '#e8e8e0' : '#ffb070'; ctx.beginPath(); ctx.arc(p.x, yy - 6, 6, Math.PI, 0); ctx.fill(); ctx.strokeStyle = '#888'; ctx.beginPath(); ctx.moveTo(p.x - 6, yy - 6); ctx.lineTo(p.x, yy); ctx.lineTo(p.x + 6, yy - 6); ctx.stroke(); } ctx.fillStyle = '#c8c8c0'; ctx.fillRect(Math.round(p.x) - 1, Math.round(yy) - 1, 3, 4); ctx.fillStyle = TEAMCOL[p.team].acc; ctx.fillRect(Math.round(p.x) - 1, Math.round(yy), 3, 1); }
+  // cortina de humo (bloquea visión)
+  for (const s of smokes) {
+    const k = clamp(s.life / 2, 0, 1) * clamp((s.max - s.life) / 0.8, 0, 1);
+    ctx.globalAlpha = 0.26 * k; ctx.fillStyle = '#9a9a92';
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
+    ctx.globalAlpha = 0.16 * k; ctx.fillStyle = '#cfcfc6';
+    ctx.beginPath(); ctx.arc(s.x - s.r * 0.2, s.y - s.r * 0.15, s.r * 0.68, 0, 6.283); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
   for (const p of parts) { if (p.glow) continue; ctx.globalAlpha = p.fade ? clamp(p.life / p.max * 1.5, 0, 1) * (p.smoke ? 0.55 : 1) : 1; ctx.fillStyle = p.c; const s = p.sz; ctx.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s); }
   ctx.globalAlpha = 1;
   ctx.restore();
@@ -453,14 +462,17 @@ function drawStatusCompact(x, y, w, h) {
   const hdg = ((Math.round((p.h * 180 / Math.PI) % 360) + 360) % 360);
   text(`SPD ${spd} KPH`, x + 3, y + 12, '#a8c0a8');
   text(`HDG ${String(hdg).padStart(3, '0')}`, x + 3, y + 20, '#a8c0a8');
+  const sc = (G.smokeCd || 0) > 0;
   if (p.kind === 'mech') {
     const hcol = p.heat > 85 ? ((G.t * 6 | 0) % 2 ? '#ff3a3a' : '#a01010') : p.heat > 70 ? '#ff9a2a' : '#ffd23a';
-    text('CALOR ' + Math.round(p.heat) + '%', x + 3, y + 28, hcol); bar(x + 3, y + 35, w - 6, 3, p.heat / 100, hcol, '#201000');
-    text('SALTO', x + 3, y + 41, p.fuel > 0.2 ? '#7fe6ff' : '#4a6a7a'); bar(x + 28, y + 42, w - 31, 3, p.fuel, '#7fe6ff', '#0a2030');
+    text('CALOR ' + Math.round(p.heat) + '%', x + 3, y + 28, hcol); bar(x + 3, y + 34, w - 6, 3, p.heat / 100, hcol, '#201000');
+    text('SALTO', x + 3, y + 39, p.fuel > 0.2 ? '#7fe6ff' : '#4a6a7a'); bar(x + 28, y + 40, w - 52, 3, p.fuel, '#7fe6ff', '#0a2030');
+    text(sc ? 'HUMO ' + Math.ceil(G.smokeCd) : 'HUMO C', x + w - 3, y + 39, sc ? '#7a7a72' : '#b8c0b8', 1, 'right');
   } else {
     if (p.fly) text('ALT ' + Math.round(p.z) + 'M', x + 3, y + 28, '#7fe6ff');
     else text('ALT 0M', x + 3, y + 28, '#4a6a7a');
-    if (p.kind === 'plane') { text('MOTOR', x + 3, y + 38, '#7fe6ff'); bar(x + 30, y + 39, w - 33, 3, p.thr, p.thr > 0.8 ? '#ffd040' : '#7fe6ff', '#0a2030'); }
+    if (p.kind === 'plane') { text('MOTOR', x + 3, y + 37, '#7fe6ff'); bar(x + 30, y + 38, w - 33, 3, p.thr, p.thr > 0.8 ? '#ffd040' : '#7fe6ff', '#0a2030'); }
+    text(sc ? 'HUMO ' + Math.ceil(G.smokeCd) + 's' : 'HUMO [C]', x + 3, y + 44, sc ? '#7a7a72' : '#b8c0b8');
   }
 }
 

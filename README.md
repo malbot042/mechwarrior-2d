@@ -30,6 +30,7 @@ HTML + JavaScript plano, sin dependencias ni build: abre `index.html` en el nave
 | Q / Tab · R | Fijar/ciclar blanco visible · seguimiento on/off |
 | 1 · 2 · 3 · 4 | Escuadra: seguidme · atacad mi blanco · al objetivo · libre acción |
 | Shift (mantener) | Propulsores de salto |
+| C | Cortina de humo (bloquea visión enemiga, recarga 18 s) |
 | V · T · B · N | Visión térmica · paleta CRT · minimapa on/off · zoom del mapa táctico |
 | Rueda / + − | Zoom de cámara |
 | M · O · Esc / P | Sonido · opciones/teclas · pausa (H hangar, M menú, O teclas) |

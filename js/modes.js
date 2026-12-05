@@ -41,6 +41,18 @@ function ensureLockFresh() {
   if (!G.lock) G.nextLock = v[0] || null;
   else { const i = v.indexOf(G.lock); G.nextLock = v[(i + 1) % v.length] || null; }
 }
+function deploySmoke(p) {
+  if (!p || !p.alive) return;
+  if ((G.smokeCd || 0) > 0) { msg('HUMO RECARGANDO ' + Math.ceil(G.smokeCd) + 'S', '#8a8a7a', 0.8); SFX.deny(); return; }
+  G.smokeCd = 18;
+  for (let i = 0; i < 4; i++) {
+    const a = rand(0, 6.283), d = rand(6, 18);
+    smokes.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, r: 6, maxR: rand(22, 34), life: rand(9, 12), max: 12 });
+  }
+  for (let i = 0; i < 18; i++) parts.push({ x: p.x + rand(-10, 10), y: p.y + rand(-10, 10), vx: rand(-20, 20), vy: rand(-20, 20), life: rand(0.6, 1.2), max: 1.2, c: pick(['#b8b8b8', '#8a8a8a', '#d0d0d0']), sz: rand(3, 5), drag: 1.5, z: 2 });
+  try { SFX.land(0.5); } catch (e) {}
+  msg('CORTINA DE HUMO', '#b8c0b8', 1.4, 'BLOQUEA LA VISIÓN ENEMIGA');
+}
 function fireGroup(p, g, tgt, ax, ay) {
   let n = 0;
   for (const w of p.weapons) {
@@ -67,6 +79,7 @@ function updatePlayer(dt) {
   if (OPTS.pointer && (mouse.moved > 6 || mouse.down || mouse.rdown) && !TOUCH) { aimMode = 'mouse'; if (G.track && mouse.moved > 6) { G.track = false; G.lock = null; } }
   if (PA('lock') || pressed.tab) { if (G.lock) cycleTarget(1); else lockNearest(); }
   if (PA('track')) { if (G.track) { G.track = false; G.lock = null; msg('SEGUIMIENTO DESACTIVADO', '#7fe6ff', 1); } else lockNearest(); }
+  if (pressed.c) deploySmoke(p);
   if (G.track && G.lock && (!G.lock.alive || !visToPlayer(G.lock))) { G.track = false; G.lock = null; msg('BLANCO PERDIDO', '#ff9a3a', 1.2); }
   ensureLockFresh();
   let tgt = null, ax, ay;
@@ -85,13 +98,12 @@ function updatePlayer(dt) {
   const h0 = p.h;
   let gunTgt = tgt, gx = ax, gy = ay;
   if (p.kind === 'mech') {
-    // piernas: WASD en ejes de pantalla; con objetivo seleccionado y disparando/seguimiento, el giro se alinea solo
+    // piernas: WASD en ejes de pantalla (WASD manda siempre); parado o sin WASD, auto-giro hacia la mira si hace falta
     let legW = want, mag = mm;
     const outArc = Math.abs(wrap(aimA - p.h)) > TORSO_LIMIT * 0.85;
     const fireIntent = (OPTS.pointer && (mouse.down || mouse.rdown) && !TOUCH) || KA('mg') || KA('cannon') || KA('missiles') || K('padg1') || K('padg2') || K('padg3') || TCH.g2 || TCH.g3 || (OPTS.autoFire && (K(' ') || K('padg3') || TCH.g3));
     const autoTurn = (G.track && tgt) || (tgt && (G.lock || G.hover) && fireIntent);
-    if (want == null && outArc) { legW = aimA; mag = 0.01; }
-    else if (autoTurn && outArc) { legW = aimA; if (mag < 0.01) mag = 0.01; }
+    if (want == null && (outArc || autoTurn)) { legW = aimA; mag = 0.01; }
     p.jet = KA('jump') || TCH.jet;
     driveMech(p, dt, legW, mag);
     aimTorso(p, dt, aimA);
@@ -157,12 +169,12 @@ function updateCamera(dt, snap) {
 
 // ---------- arranque común ----------
 function resetWorldState() {
-  ents = []; projs = []; beams = []; parts = []; flashes = []; popups = []; wrecks = []; pods = [];
+  ents = []; projs = []; beams = []; parts = []; flashes = []; popups = []; wrecks = []; pods = []; smokes = [];
   player = null; G.lock = null; G.track = false; G.hover = null; G.thermal = false; G.score = 0; G.kills = 0; G.missionT = 0; G.respawns = [];
   G.msgT = 0; G.ejectT = 0; G.squadOrder = 'free'; G.squadTarget = null; G.squadPoint = -1; G.trucks = []; G.cap = null; G.cq = null; G.view = 'pilot';
   G.delivered = 0; G.lost = 0; G.result = null; G.inten = 0; aimMode = TOUCH ? 'touch' : (OPTS.pointer ? 'mouse' : 'keys');
   G.hitFlash = 0; G.hitDir = 0; G.hitPart = null; G.hitPartT = 0; G.nextLock = null; G.mapZoom = G.mapZoom || 1;
-  G.dmgDealt = 0; G.dmgTaken = 0;
+  G.dmgDealt = 0; G.dmgTaken = 0; G.smokeCd = 0;
 }
 function playerSpec() { const h = loadHangar(); return { chId: h.ch, cfg: h.cfg, upg: true }; }
 function freeSpot(cx, cy, r, R) {
@@ -487,6 +499,8 @@ function updateMission(dt) {
     }
     if (!player || !player.alive || G.view !== 'pilot') setJetSound(false);
     separate(); updateProjs(dt); updateVisibility(dt); updateFx(dt); updateLanes(dt);
+    for (let i = smokes.length - 1; i >= 0; i--) { const s = smokes[i]; s.life -= dt; s.r = Math.min(s.maxR, s.r + dt * 8); if (s.life <= 0) smokes.splice(i, 1); }
+    if (G.smokeCd > 0) G.smokeCd = Math.max(0, G.smokeCd - dt);
     if (G.hitFlash > 0) G.hitFlash = Math.max(0, G.hitFlash - dt);
     if (G.hitPartT > 0) G.hitPartT = Math.max(0, G.hitPartT - dt);
     if (G.mode === 'train') updateTraining(dt); else { updateBattle(dt); updateSupport(dt); }

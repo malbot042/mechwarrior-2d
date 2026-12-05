@@ -51,10 +51,14 @@ function moveCircle(e, dx, dy) {
 function losClear(x0, y0, x1, y1, alt) {
   const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 5);
   for (let i = 1; i < n; i++) {
-    const t = i / n, tx = Math.floor((x0 + (x1 - x0) * t) / TS), ty = Math.floor((y0 + (y1 - y0) * t) / TS);
+    const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+    const tx = Math.floor(x / TS), ty = Math.floor(y / TS);
     if (!inMap(tx, ty)) return false;
     const j = ty * world.w + tx, v = world.t[j];
     if ((v === T_B || v === T_R) && world.ht[j] > alt) return false;
+    if (alt < 18 && typeof smokes !== 'undefined') {
+      for (const s of smokes) { if (s.life > 0.5 && Math.hypot(x - s.x, y - s.y) < s.r) { return false; } }
+    }
   }
   return true;
 }
