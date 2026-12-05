@@ -269,9 +269,10 @@ function startTraining() {
   const hasW = world.t.some(v => v === T_WA), hasT = world.t.some(v => v === T_TR);
   const mechOnly = ['torso', 'jump', 'heat'], groundOnly = ['water', 'tree'];
   G.lessons = LESSONS.filter(([id]) => (id !== 'water' || hasW) && (id !== 'tree' || hasT) && (player.kind === 'mech' || !mechOnly.includes(id)) && (!player.fly || !groundOnly.includes(id)) && (!/^g\d$/.test(id) || player.weapons.some(w => w.g === +id[1] - 1))).map(([id, n]) => ({ id, n, done: false }));
-  // objetivos distribuidos por el mapa en zonas aleatorias
+  // objetivos distribuidos por el mapa en zonas aleatorias (equilibrio de bandos)
   const kinds = trainKinds();
-  const total = Math.max(6, kinds.length ? kinds.length * 2 : 4);
+  const friendly = ents.filter(e => e.alive && e.team === 'A' && (e.kind === 'mech' || e.kind === 'tank' || e.kind === 'heli' || e.kind === 'inf')).length;
+  const total = Math.min(friendly, Math.max(2, kinds.length ? kinds.length * 2 : 4));
   for (let i = 0; i < total; i++) {
     const kind = kinds.length ? kinds[i % kinds.length] : 'static';
     spawnTrainTarget(kind, i);
@@ -301,7 +302,13 @@ function spawnTrainTarget(kind, i) {
     if (G.trainArmed) makeAI(e); ents.push(e);
   }
 }
+function trainBalanceOk() {
+  const a = ents.filter(e => e.alive && e.team === 'A' && (e.kind === 'mech' || e.kind === 'tank' || e.kind === 'heli' || e.kind === 'inf')).length;
+  const b = ents.filter(e => e.alive && e.team === 'B').length;
+  return b < a;
+}
 function spawnNextTrainTarget() {
+  if (!trainBalanceOk()) { msg('EQUILIBRIO DE BANDOS: NO HAY MÁS BLANCOS QUE TU ESCUADRA', '#ff9a3a', 1.4); SFX.deny(); return; }
   const kinds = trainKinds();
   const kind = kinds[rint(0, kinds.length - 1)] || 'static';
   spawnTrainTarget(kind, rint(0, 3));
@@ -342,7 +349,7 @@ function updateTraining(dt) {
   }
   // reparación lenta
   if (p.alive && G.t - p.lastHitT > 3) { if (p.kind === 'mech') for (const s of SECTIONS) p.armor[s] = Math.min(p.maxArmor[s], p.armor[s] + 2 * dt); else p.hp = Math.min(p.maxHp, p.hp + 2 * dt); }
-  for (let i = G.trainQ.length - 1; i >= 0; i--) if (G.t >= G.trainQ[i].t) { spawnTrainTarget(G.trainQ[i].kind, 1); G.trainQ.splice(i, 1); }
+  for (let i = G.trainQ.length - 1; i >= 0; i--) if (G.t >= G.trainQ[i].t) { if (trainBalanceOk()) { spawnTrainTarget(G.trainQ[i].kind, 1); G.trainQ.splice(i, 1); } else { G.trainQ[i].t = G.t + 2; } }
   // reponer escuadra aliada caída
   G.trainAllyT = (G.trainAllyT || 0) - dt;
   if (G.trainAllyT <= 0) {
