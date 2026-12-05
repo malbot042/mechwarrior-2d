@@ -88,11 +88,13 @@ function updatePlayer(dt) {
     const mouseRecent = OPTS.pointer && (G.t - (G.mouseT || -9) < 1.5);
     if (!mouseRecent) { G.keyAim = want; if (aimMode === 'mouse') aimMode = 'keys'; }
   }
-  // flechas: giran la cabina/torso del mech
+  // flechas: giran la cabina/torso del mech (y orientan las piernas si no hay WASD)
   const arx = (K('arrowright') ? 1 : 0) - (K('arrowleft') ? 1 : 0);
   const ary = (K('arrowdown') ? 1 : 0) - (K('arrowup') ? 1 : 0);
+  let arrowWant = null;
   if ((arx || ary) && !G.track) {
-    G.keyAim = Math.atan2(ary, arx);
+    arrowWant = Math.atan2(ary, arx);
+    G.keyAim = arrowWant;
     if (aimMode !== 'pad' && aimMode !== 'touch') aimMode = 'keys';
     G.mouseT = -9;
   }
@@ -154,7 +156,9 @@ function updatePlayer(dt) {
     if (!inNose(tgt)) { gunTgt = null; gx = p.x + Math.cos(p.h) * 120; gy = p.y + Math.sin(p.h) * 120; }
   } else {
     // infantería y tanques: WASD mueve, la torreta (o los fusiles) apunta a la mira
-    driveMech(p, dt, want, mm);
+    const legWant = (want == null && arrowWant != null) ? arrowWant : want;
+    const legMag = (want == null && arrowWant != null) ? 0 : mm;
+    driveMech(p, dt, legWant, legMag);
     aimTorso(p, dt, aimA);
   }
   // lecciones de movimiento

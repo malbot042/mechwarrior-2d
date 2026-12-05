@@ -95,13 +95,13 @@ function driveMech(e, dt, want, mag = 1) {
     if (face != null) e.h += clamp(wrap(face - e.h), -rate * dt, rate * dt);
   } else if (!e.air) {
     let thr = 0;
-    if (want != null && powered && mag > 0) {
+    if (want != null && powered) {
       // los tanques van marcha atrás si se pide la dirección contraria a la que miran
       let err = wrap(want - e.h); const rev = e.kind === 'tank' && Math.abs(err) > 2.1;
       if (rev) err = wrap(want + Math.PI - e.h);
       const tr = e.turn * 1.8 * dt;
       e.h += clamp(err, -tr, tr);
-      thr = (Math.abs(err) < 1.3 ? Math.max(0.25, Math.cos(err)) : 0.1) * clamp(mag, 0, 1) * (rev ? -0.55 : 1);
+      thr = mag > 0.05 ? (Math.abs(err) < 1.3 ? Math.max(0.25, Math.cos(err)) : 0.1) * clamp(mag, 0, 1) * (rev ? -0.55 : 1) : 0;
     }
     const legF = e.kind === 'mech' ? 0.45 + 0.55 * clamp(e.armor.LEGS / e.maxArmor.LEGS, 0, 1) : 1;
     const tgt = thr * e.maxSpd * legF * (e.inWater ? 0.6 : 1) * (e.inTrees ? 0.85 : 1);
